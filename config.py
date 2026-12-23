@@ -6,7 +6,7 @@ from urllib.parse import quote_plus
 from dotenv import load_dotenv
 
 basedir = os.path.abspath(os.path.dirname(__file__))
-load_dotenv(os.path.join(basedir, ".env"), override=True)
+load_dotenv(os.path.join(basedir, ".env"), override=False)
 
 
 def _build_mysql_uri() -> str:
