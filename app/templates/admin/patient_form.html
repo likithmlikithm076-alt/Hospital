@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Register' }} Patient — {{ hospital_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Patient Record' if is_edit else 'Register New Patient' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-9">
+    <div class="cp-card p-4">
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <h2 class="h6 fw-bold text-primary mb-3">Account &amp; Identity</h2>
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            {{ form.full_name.label(class="form-label") }}
+            {{ form.full_name(class="form-control" + (" is-invalid" if form.full_name.errors else "")) }}
+            {% for err in form.full_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.email.label(class="form-label") }}
+            {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else "")) }}
+            {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.phone.label(class="form-label") }}
+            {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else "")) }}
+            {% for err in form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.password.label(class="form-label") }}
+            {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder=("Leave blank to keep existing" if is_edit else "Min 8 chars, letters + numbers")) }}
+            {% for err in form.password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+
+        <h2 class="h6 fw-bold text-primary mb-3">Medical &amp; Emergency Details</h2>
+        <div class="row g-3">
+          <div class="col-md-4">
+            {{ form.date_of_birth.label(class="form-label") }}
+            {{ form.date_of_birth(class="form-control" + (" is-invalid" if form.date_of_birth.errors else "")) }}
+            {% for err in form.date_of_birth.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            {{ form.gender.label(class="form-label") }}
+            {{ form.gender(class="form-select") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.blood_group.label(class="form-label") }}
+            {{ form.blood_group(class="form-select") }}
+          </div>
+          <div class="col-12">
+            {{ form.address.label(class="form-label") }}
+            {{ form.address(class="form-control", rows=2) }}
+          </div>
+          <div class="col-md-6">
+            {{ form.emergency_contact_name.label(class="form-label") }}
+            {{ form.emergency_contact_name(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.emergency_contact_phone.label(class="form-label") }}
+            {{ form.emergency_contact_phone(class="form-control" + (" is-invalid" if form.emergency_contact_phone.errors else "")) }}
+            {% for err in form.emergency_contact_phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.allergies.label(class="form-label") }}
+            {{ form.allergies(class="form-control", rows=2) }}
+          </div>
+          <div class="col-md-6">
+            {{ form.medical_history.label(class="form-label") }}
+            {{ form.medical_history(class="form-control", rows=2) }}
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              {{ form.is_active(class="form-check-input") }}
+              {{ form.is_active.label(class="form-check-label") }}
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2 me-1"></i> Save Patient</button>
+          <a href="{{ url_for('admin.patients') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

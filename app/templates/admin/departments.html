@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import render_pagination %}
+{% block title %}Departments — {{ hospital_name }}{% endblock %}
+{% block page_title %}Department Management{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-7">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search department name, code, or floor...">
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search me-1"></i>Search</button>
+    </div>
+    <div class="col-md-3 d-grid">
+      <a href="{{ url_for('admin.department_create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Add Department</a>
+    </div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Department</th>
+          <th>Floor / Location</th>
+          <th>Doctors</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dept in pagination.items %}
+          <tr>
+            <td><span class="cp-badge badge-soft-primary">{{ dept.code }}</span></td>
+            <td>
+              <div class="fw-semibold">{{ dept.name }}</div>
+              <div class="small text-muted text-truncate" style="max-width:340px;">{{ dept.description or '—' }}</div>
+            </td>
+            <td class="small">{{ dept.floor_location or '—' }}</td>
+            <td class="fw-semibold tabular-nums">{{ dept.doctors.count() }}</td>
+            <td>
+              {% if dept.is_active %}
+                <span class="cp-badge badge-soft-success">Active</span>
+              {% else %}
+                <span class="cp-badge badge-soft-danger">Inactive</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('admin.department_edit', dept_id=dept.id) }}" class="btn btn-sm btn-outline-primary me-1"><i class="bi bi-pencil"></i> Edit</a>
+              <form method="post" action="{{ url_for('admin.department_delete', dept_id=dept.id) }}" class="d-inline" data-confirm="Delete department '{{ dept.name }}'?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No departments found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{ render_pagination(pagination, 'admin.departments') }}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Health Profile — {{ hospital_name }}{% endblock %}
+{% block page_title %}My Health Profile{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-9">
+    <div class="cp-card p-4">
+      <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ current_user.full_name }}</h2>
+          <div class="small text-muted">Patient ID: <strong>{{ patient.patient_code }}</strong> &middot; {{ current_user.email }}</div>
+        </div>
+        {% if patient.blood_group %}<span class="cp-badge badge-soft-danger fs-6">Blood Group: {{ patient.blood_group }}</span>{% endif %}
+      </div>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="full_name">Full Name</label>
+            <input type="text" id="full_name" name="full_name" value="{{ current_user.full_name }}" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="phone">Phone Number</label>
+            <input type="text" id="phone" name="phone" value="{{ current_user.phone or '' }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="date_of_birth">Date of Birth</label>
+            <input type="date" id="date_of_birth" name="date_of_birth" value="{{ patient.date_of_birth.isoformat() if patient.date_of_birth else '' }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="gender">Gender</label>
+            <select id="gender" name="gender" class="form-select">
+              {% for val, label in gender_choices %}
+                <option value="{{ val }}" {% if (patient.gender or '') == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="blood_group">Blood Group</label>
+            <select id="blood_group" name="blood_group" class="form-select">
+              {% for val, label in blood_group_choices %}
+                <option value="{{ val }}" {% if (patient.blood_group or '') == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="address">Residential Address</label>
+            <textarea id="address" name="address" rows="2" class="form-control">{{ patient.address or '' }}</textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="emergency_contact_name">Emergency Contact Name</label>
+            <input type="text" id="emergency_contact_name" name="emergency_contact_name" value="{{ patient.emergency_contact_name or '' }}" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="emergency_contact_phone">Emergency Contact Phone</label>
+            <input type="text" id="emergency_contact_phone" name="emergency_contact_phone" value="{{ patient.emergency_contact_phone or '' }}" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="allergies">Known Allergies</label>
+            <textarea id="allergies" name="allergies" rows="2" class="form-control" placeholder="e.g., Penicillin, peanuts, dust mites">{{ patient.allergies or '' }}</textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary px-4 mt-4"><i class="bi bi-check2-circle me-1"></i> Save Profile</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

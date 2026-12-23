@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — {{ hospital_name }}{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="cp-kpi-label">Total Patients</div>
+        <div class="cp-kpi-value tabular-nums mt-1">{{ stats.total_patients }}</div>
+        <div class="small text-muted mt-1">Registered profiles</div>
+      </div>
+      <div class="cp-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-people-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="cp-kpi-label">Active Doctors</div>
+        <div class="cp-kpi-value tabular-nums mt-1">{{ stats.active_doctors }} <span class="fs-6 text-muted fw-normal">/ {{ stats.total_doctors }}</span></div>
+        <div class="small text-muted mt-1">{{ stats.total_departments }} departments</div>
+      </div>
+      <div class="cp-kpi-icon bg-info-subtle text-info"><i class="bi bi-person-badge-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="cp-kpi-label">Today's Visits</div>
+        <div class="cp-kpi-value tabular-nums mt-1">{{ stats.todays_appointments }}</div>
+        <div class="small text-muted mt-1">{{ stats.scheduled_upcoming }} upcoming scheduled</div>
+      </div>
+      <div class="cp-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-calendar2-check-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="cp-kpi-label">Revenue Collected</div>
+        <div class="cp-kpi-value tabular-nums mt-1">{{ stats.total_revenue|currency }}</div>
+        <div class="small text-danger mt-1">{{ stats.pending_bills_count }} pending ({{ stats.outstanding_amount|currency }})</div>
+      </div>
+      <div class="cp-kpi-icon bg-success-subtle text-success"><i class="bi bi-cash-coin"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="cp-card p-3 p-md-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h6 fw-bold mb-0">7-Day Appointment Volume</h2>
+          <div class="small text-muted">Active (non-cancelled) bookings by date</div>
+        </div>
+        <a href="{{ url_for('reports.index') }}" class="btn btn-sm btn-outline-primary">Full Reports</a>
+      </div>
+      <div style="height: 260px;"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="cp-card p-3 p-md-4 h-100">
+      <h2 class="h6 fw-bold mb-1">Appointments by Status</h2>
+      <div class="small text-muted mb-3">Overall distribution across hospital</div>
+      <div style="height: 260px;"><canvas id="statusChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="cp-card overflow-hidden">
+      <div class="cp-card-header">
+        <h2 class="h6 fw-bold mb-0">Recent Appointments</h2>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('appointments.book') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Book</a>
+          <a href="{{ url_for('appointments.list_appointments') }}" class="btn btn-sm btn-outline-secondary">View All</a>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Patient</th>
+              <th>Doctor</th>
+              <th>Date &amp; Slot</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for appt in recent_appointments %}
+              <tr>
+                <td class="fw-semibold small">{{ appt.appointment_code }}</td>
+                <td>{{ appt.patient.user.full_name }}</td>
+                <td class="small">{{ appt.doctor.display_name }}<div class="text-muted">{{ appt.department.name }}</div></td>
+                <td class="small tabular-nums">{{ appt.appointment_date.strftime('%d %b %Y') }}<div class="text-muted">{{ appt.slot_label }}</div></td>
+                <td><span class="cp-badge {{ appt.status|status_badge }}">{{ appt.status.replace('_', ' ') }}</span></td>
+                <td class="text-end"><a href="{{ url_for('appointments.detail', appointment_id=appt.id) }}" class="btn btn-sm btn-light">View</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-4">No appointments recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cp-card mb-4 p-3 p-md-4">
+      <h2 class="h6 fw-bold mb-3">Quick Actions</h2>
+      <div class="d-grid gap-2">
+        <a href="{{ url_for('admin.doctor_create') }}" class="btn btn-outline-primary text-start"><i class="bi bi-person-plus me-2"></i>Add New Doctor</a>
+        <a href="{{ url_for('admin.patient_create') }}" class="btn btn-outline-primary text-start"><i class="bi bi-person-vcard me-2"></i>Register Patient</a>
+        <a href="{{ url_for('admin.department_create') }}" class="btn btn-outline-primary text-start"><i class="bi bi-building-add me-2"></i>Add Department</a>
+        <a href="{{ url_for('billing.create') }}" class="btn btn-outline-primary text-start"><i class="bi bi-receipt me-2"></i>Generate Invoice</a>
+      </div>
+    </div>
+
+    <div class="cp-card overflow-hidden">
+      <div class="cp-card-header">
+        <h2 class="h6 fw-bold mb-0">Security Activity</h2>
+        <a href="{{ url_for('admin.audit_logs') }}" class="small text-decoration-none">All Logs</a>
+      </div>
+      <ul class="list-group list-group-flush small">
+        {% for log in recent_logs %}
+          <li class="list-group-item">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold text-primary">{{ log.action }}</span>
+              <span class="text-muted">{{ log.created_at.strftime('%d %b %H:%M') }}</span>
+            </div>
+            <div class="text-muted text-truncate">{{ log.details or log.entity_type }}</div>
+          </li>
+        {% else %}
+          <li class="list-group-item text-muted text-center py-3">No activity logged yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const trendCtx = document.getElementById('trendChart');
+  if (trendCtx) {
+    new Chart(trendCtx, {
+      type: 'line',
+      data: {
+        labels: {{ trend_labels|tojson }},
+        datasets: [{
+          label: 'Appointments',
+          data: {{ trend_values|tojson }},
+          borderColor: '#1565c0',
+          backgroundColor: 'rgba(21, 101, 192, 0.12)',
+          borderWidth: 2.5,
+          tension: 0.35,
+          fill: true,
+          pointBackgroundColor: '#1565c0',
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  const statusCtx = document.getElementById('statusChart');
+  if (statusCtx) {
+    const counts = {{ status_counts|tojson }};
+    new Chart(statusCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Scheduled', 'Completed', 'Cancelled', 'No Show'],
+        datasets: [{
+          data: [counts.scheduled || 0, counts.completed || 0, counts.cancelled || 0, counts.no_show || 0],
+          backgroundColor: ['#1d4ed8', '#15803d', '#dc2626', '#94a3b8'],
+          borderWidth: 2,
+          borderColor: '#ffffff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '64%',
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+</script>
+{% endblock %}

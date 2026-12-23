@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import render_pagination %}
+{% block title %}Billing & Invoices — {{ hospital_name }}{% endblock %}
+{% block page_title %}Billing &amp; Invoices{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Total Billed</div>
+      <div class="cp-kpi-value tabular-nums mt-1">{{ summary.billed|currency }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Collected</div>
+      <div class="cp-kpi-value text-success tabular-nums mt-1">{{ summary.collected|currency }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Outstanding Balance</div>
+      <div class="cp-kpi-value text-danger tabular-nums mt-1">{{ summary.outstanding|currency }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search invoice #, patient name, or Patient ID...">
+    </div>
+    <div class="col-md-3">
+      <select name="status" class="form-select">
+        <option value="">All Status</option>
+        {% for s in ['unpaid','partial','paid','void'] %}
+          <option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+    <div class="col-md-2 d-grid">
+      {% if current_user.is_admin %}
+        <a href="{{ url_for('billing.create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>New Bill</a>
+      {% else %}
+        <a href="{{ url_for('billing.list_invoices') }}" class="btn btn-outline-secondary">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Patient</th>
+          <th>Issue Date</th>
+          <th>Total</th>
+          <th>Paid</th>
+          <th>Balance</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in pagination.items %}
+          <tr>
+            <td class="small fw-semibold text-primary">{{ inv.invoice_number }}</td>
+            <td class="small">{{ inv.patient.user.full_name }}<div class="text-muted">{{ inv.patient.patient_code }}</div></td>
+            <td class="small">{{ inv.issue_date.strftime('%d %b %Y') }}</td>
+            <td class="small fw-semibold tabular-nums">{{ inv.total_amount|currency }}</td>
+            <td class="small text-success tabular-nums">{{ inv.amount_paid|currency }}</td>
+            <td class="small text-danger tabular-nums fw-semibold">{{ inv.balance_due|currency }}</td>
+            <td><span class="cp-badge {{ inv.status|status_badge }}">{{ inv.status }}</span></td>
+            <td class="text-end"><a href="{{ url_for('billing.detail', invoice_id=inv.id) }}" class="btn btn-sm btn-outline-primary">View</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-4">No invoices found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{ render_pagination(pagination, 'billing.list_invoices') }}
+{% endblock %}

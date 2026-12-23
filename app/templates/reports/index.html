@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Reports & Analytics — {{ hospital_name }}{% endblock %}
+{% block page_title %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small mb-1">Start Date</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small mb-1">End Date</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control">
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Apply</button>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <div class="dropdown d-inline-block">
+        <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+          <i class="bi bi-download me-1"></i> Export CSV
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', report_type='appointments') }}">Appointments Report</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', report_type='revenue') }}">Billing &amp; Revenue Report</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', report_type='patients') }}">Patients Registry</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', report_type='doctors') }}">Doctors Directory</a></li>
+        </ul>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Total Appointments</div>
+      <div class="cp-kpi-value tabular-nums mt-1">{{ metrics.total_appts }}</div>
+      <div class="small text-muted mt-1">{{ metrics.completion_rate }}% completion rate</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Revenue Collected</div>
+      <div class="cp-kpi-value text-success tabular-nums mt-1">{{ metrics.revenue_collected|currency }}</div>
+      <div class="small text-muted mt-1">Invoiced: {{ metrics.total_invoiced|currency }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Outstanding Balance</div>
+      <div class="cp-kpi-value text-danger tabular-nums mt-1">{{ metrics.outstanding_balance|currency }}</div>
+      <div class="small text-muted mt-1">Unpaid / partial bills</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Cancelled Visits</div>
+      <div class="cp-kpi-value tabular-nums mt-1">{{ metrics.cancelled_appts }}</div>
+      <div class="small text-muted mt-1">{{ metrics.scheduled_appts }} still scheduled</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="cp-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Appointments by Department</h2>
+      <div style="height: 280px;"><canvas id="deptChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="cp-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Collections by Payment Method</h2>
+      <div style="height: 280px;"><canvas id="methodChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="cp-card-header"><h2 class="h6 fw-bold mb-0">Doctor Consultation Volume</h2></div>
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead><tr><th>Code</th><th>Doctor</th><th>Department</th><th class="text-end">Active Consultations</th></tr></thead>
+      <tbody>
+        {% for code, name, dept, total in doctor_rows %}
+          <tr>
+            <td class="small fw-semibold">{{ code }}</td>
+            <td>{{ name }}</td>
+            <td class="small">{{ dept }}</td>
+            <td class="text-end fw-bold tabular-nums">{{ total }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const deptCtx = document.getElementById('deptChart');
+  if (deptCtx) {
+    new Chart(deptCtx, {
+      type: 'bar',
+      data: {
+        labels: {{ dept_labels|tojson }},
+        datasets: [{
+          label: 'Appointments',
+          data: {{ dept_values|tojson }},
+          backgroundColor: '#1565c0',
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  const methodCtx = document.getElementById('methodChart');
+  if (methodCtx) {
+    const labels = {{ method_labels|tojson }};
+    const values = {{ method_values|tojson }};
+    new Chart(methodCtx, {
+      type: 'doughnut',
+      data: {
+        labels: labels.length ? labels : ['No Payments'],
+        datasets: [{
+          data: values.length ? values : [1],
+          backgroundColor: values.length ? ['#1565c0', '#0284c7', '#15803d', '#d97706', '#6366f1'] : ['#e2e8f0'],
+          borderWidth: 2,
+          borderColor: '#ffffff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+</script>
+{% endblock %}

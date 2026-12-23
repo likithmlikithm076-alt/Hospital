@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}{{ hospital_name }} — Online Hospital Management{% endblock %}
+
+{% block public_content %}
+<section class="cp-hero py-5">
+  <div class="container py-lg-5 position-relative" style="z-index: 1;">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <span class="badge bg-light text-primary fw-semibold px-3 py-2 rounded-pill mb-3">
+          <i class="bi bi-shield-check me-1"></i> Modern Digital Healthcare Platform
+        </span>
+        <h1 class="display-5 fw-bold lh-sm mb-3">
+          Compassionate Care,<br>Connected Seamlessly.
+        </h1>
+        <p class="lead opacity-90 mb-4" style="max-width: 560px;">
+          Book verified specialist appointments without double-booking, access digital prescriptions, and manage hospital billing securely from one unified blue-and-white clinical portal.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          {% if current_user.is_authenticated %}
+            <a href="{{ url_for('appointments.book') if (current_user.is_patient or current_user.is_admin) else url_for('doctor.dashboard') }}" class="btn btn-light text-primary fw-semibold btn-lg px-4">
+              <i class="bi bi-calendar-check me-2"></i> Open Care Portal
+            </a>
+          {% else %}
+            <a href="{{ url_for('auth.register') }}" class="btn btn-light text-primary fw-semibold btn-lg px-4">
+              <i class="bi bi-calendar-plus me-2"></i> Book Appointment
+            </a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4">
+              <i class="bi bi-box-arrow-in-right me-2"></i> Portal Sign In
+            </a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="cp-hero-card p-4">
+          <div class="row g-3 text-center">
+            <div class="col-4">
+              <div class="display-6 fw-bold tabular-nums">{{ stats.departments }}</div>
+              <div class="small opacity-75">Departments</div>
+            </div>
+            <div class="col-4 border-start border-end border-light border-opacity-25">
+              <div class="display-6 fw-bold tabular-nums">{{ stats.doctors }}</div>
+              <div class="small opacity-75">Specialists</div>
+            </div>
+            <div class="col-4">
+              <div class="display-6 fw-bold tabular-nums">{{ stats.patients }}</div>
+              <div class="small opacity-75">Patients</div>
+            </div>
+          </div>
+          <hr class="border-light border-opacity-25 my-4">
+          <div class="d-flex align-items-start gap-3 mb-3">
+            <i class="bi bi-check-circle-fill fs-5 text-info"></i>
+            <div class="small"><strong>Double-Booking Protection</strong><br><span class="opacity-75">Real-time slot locking at both app and database levels.</span></div>
+          </div>
+          <div class="d-flex align-items-start gap-3 mb-3">
+            <i class="bi bi-file-earmark-medical-fill fs-5 text-info"></i>
+            <div class="small"><strong>Digital Prescriptions &amp; Billing</strong><br><span class="opacity-75">Printable Rx sheets, itemized invoices, and live payment tracking.</span></div>
+          </div>
+          <div class="d-flex align-items-start gap-3">
+            <i class="bi bi-lock-fill fs-5 text-info"></i>
+            <div class="small"><strong>Role-Based Security</strong><br><span class="opacity-75">Dedicated Admin, Doctor &amp; Patient portals with CSRF and password hashing.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="departments" class="py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <div class="text-primary fw-bold small text-uppercase letter-spacing">Clinical Excellence</div>
+      <h2 class="fw-bold mt-1">Medical Departments</h2>
+      <p class="text-muted mx-auto" style="max-width: 580px;">Explore specialized units staffed by experienced physicians ready to serve you.</p>
+    </div>
+    <div class="row g-4">
+      {% for dept in departments %}
+        <div class="col-md-6 col-lg-4">
+          <div class="cp-card p-4 h-100 d-flex flex-column">
+            <div class="cp-feature-icon mb-3"><i class="bi bi-hospital"></i></div>
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <h3 class="h5 fw-bold mb-0">{{ dept.name }}</h3>
+              <span class="cp-badge badge-soft-primary">{{ dept.code }}</span>
+            </div>
+            <p class="text-muted small flex-grow-1 mb-3">{{ dept.description or 'Specialized outpatient and inpatient services.' }}</p>
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+              <span class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ dept.floor_location or 'Main Block' }}</span>
+              <a href="{{ url_for('main.public_doctors', department=dept.id) }}" class="small fw-semibold text-primary text-decoration-none">
+                View Doctors <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12 text-center text-muted py-4">Departments will appear here once initialized.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="py-5 bg-white border-top border-bottom">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+      <div>
+        <div class="text-primary fw-bold small text-uppercase">Our Specialists</div>
+        <h2 class="fw-bold mb-0 mt-1">Meet Our Experienced Doctors</h2>
+      </div>
+      <a href="{{ url_for('main.public_doctors') }}" class="btn btn-outline-primary btn-sm">
+        Browse All Doctors <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    </div>
+    <div class="row g-4">
+      {% for doc in doctors %}
+        <div class="col-md-6 col-lg-3">
+          <div class="cp-card p-4 text-center h-100 d-flex flex-column">
+            <div class="cp-avatar cp-avatar-lg mx-auto mb-3">{{ doc.user.initials }}</div>
+            <h3 class="h6 fw-bold mb-1">{{ doc.display_name }}</h3>
+            <div class="small text-primary fw-semibold mb-1">{{ doc.department.name }}</div>
+            <div class="small text-muted mb-3">{{ doc.specialization }}</div>
+            <div class="small text-muted mb-3 mt-auto">
+              <i class="bi bi-award me-1"></i>{{ doc.experience_years }} yrs exp &middot; {{ doc.consultation_fee|currency }}
+            </div>
+            <a href="{{ url_for('appointments.book', doctor_id=doc.id) }}" class="btn btn-sm btn-primary w-100">Book Slot</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Add' }} Doctor — {{ hospital_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Doctor Profile' if is_edit else 'Add New Doctor' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-9">
+    <div class="cp-card p-4">
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <h2 class="h6 fw-bold text-primary mb-3">Account Details</h2>
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            {{ form.full_name.label(class="form-label") }}
+            {{ form.full_name(class="form-control" + (" is-invalid" if form.full_name.errors else ""), placeholder="Dr. Full Name") }}
+            {% for err in form.full_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.email.label(class="form-label") }}
+            {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else "")) }}
+            {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.phone.label(class="form-label") }}
+            {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else "")) }}
+            {% for err in form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.password.label(class="form-label") }}
+            {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder=("Leave blank to keep existing" if is_edit else "Min 8 chars, letters + numbers")) }}
+            {% for err in form.password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+
+        <h2 class="h6 fw-bold text-primary mb-3">Clinical Profile &amp; Schedule</h2>
+        <div class="row g-3">
+          <div class="col-md-6">
+            {{ form.department_id.label(class="form-label") }}
+            {{ form.department_id(class="form-select" + (" is-invalid" if form.department_id.errors else "")) }}
+            {% for err in form.department_id.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.specialization.label(class="form-label") }}
+            {{ form.specialization(class="form-control" + (" is-invalid" if form.specialization.errors else "")) }}
+            {% for err in form.specialization.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.qualification.label(class="form-label") }}
+            {{ form.qualification(class="form-control" + (" is-invalid" if form.qualification.errors else "")) }}
+            {% for err in form.qualification.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-3">
+            {{ form.experience_years.label(class="form-label") }}
+            {{ form.experience_years(class="form-control" + (" is-invalid" if form.experience_years.errors else "")) }}
+            {% for err in form.experience_years.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-3">
+            {{ form.consultation_fee.label(class="form-label") }}
+            {{ form.consultation_fee(class="form-control" + (" is-invalid" if form.consultation_fee.errors else "")) }}
+            {% for err in form.consultation_fee.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.available_days.label(class="form-label") }}
+            {{ form.available_days(class="form-control" + (" is-invalid" if form.available_days.errors else "")) }}
+            <div class="form-text">Example: <code>Mon,Tue,Wed,Thu,Fri</code></div>
+            {% for err in form.available_days.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-2">
+            {{ form.slot_start_time.label(class="form-label") }}
+            {{ form.slot_start_time(class="form-control") }}
+          </div>
+          <div class="col-md-2">
+            {{ form.slot_end_time.label(class="form-label") }}
+            {{ form.slot_end_time(class="form-control" + (" is-invalid" if form.slot_end_time.errors else "")) }}
+            {% for err in form.slot_end_time.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-2">
+            {{ form.slot_duration_minutes.label(class="form-label") }}
+            {{ form.slot_duration_minutes(class="form-select") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.room_number.label(class="form-label") }}
+            {{ form.room_number(class="form-control", placeholder="e.g., C-204") }}
+          </div>
+          <div class="col-md-8 d-flex align-items-end pb-2">
+            <div class="form-check form-switch">
+              {{ form.is_active(class="form-check-input") }}
+              {{ form.is_active.label(class="form-check-label") }}
+            </div>
+          </div>
+          <div class="col-12">
+            {{ form.bio.label(class="form-label") }}
+            {{ form.bio(class="form-control", rows=3) }}
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2 me-1"></i> Save Doctor</button>
+          <a href="{{ url_for('admin.doctors') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

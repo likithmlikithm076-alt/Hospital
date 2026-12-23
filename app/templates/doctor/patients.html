@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}My Patients — {{ hospital_name }}{% endblock %}
+{% block page_title %}My Patients{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2">
+    <div class="col-md-9">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search patient name, code, or blood group...">
+    </div>
+    <div class="col-md-3 d-grid">
+      <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i>Search</button>
+    </div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead><tr><th>Patient</th><th>Age / Gender</th><th>Blood Group</th><th>Allergies</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for p in patients %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="cp-avatar">{{ p.user.initials }}</div>
+                <div>
+                  <div class="fw-semibold">{{ p.user.full_name }}</div>
+                  <div class="small text-muted">{{ p.patient_code }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="small">{{ (p.age ~ ' yrs') if p.age is not none else '—' }} / {{ p.gender or '—' }}</td>
+            <td>{% if p.blood_group %}<span class="cp-badge badge-soft-danger">{{ p.blood_group }}</span>{% else %}—{% endif %}</td>
+            <td class="small text-danger">{{ p.allergies or 'None known' }}</td>
+            <td class="text-end"><a href="{{ url_for('doctor.patient_record', patient_id=p.id) }}" class="btn btn-sm btn-outline-primary">View History</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-4">No patients found in your consultations.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

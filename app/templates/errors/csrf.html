@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Security Check Failed — {{ hospital_name }}{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <i class="bi bi-shield-exclamation display-3 text-warning"></i>
+  <h2 class="h4 fw-bold mt-3">CSRF Security Token Expired</h2>
+  <p class="text-muted">{{ reason or 'Please refresh the page and resubmit your form.' }}</p>
+  <a href="{{ url_for('main.index') }}" class="btn btn-primary mt-2">Go Back</a>
+</div>
+{% endblock %}
+{% block public_content %}
+<div class="container text-center py-5">
+  <i class="bi bi-shield-exclamation display-3 text-warning"></i>
+  <h2 class="h4 fw-bold mt-3">CSRF Security Token Expired</h2>
+  <p class="text-muted">{{ reason or 'Please refresh the page and resubmit your form.' }}</p>
+  <a href="{{ url_for('auth.login') }}" class="btn btn-primary mt-2">Return to Sign In</a>
+</div>
+{% endblock %}

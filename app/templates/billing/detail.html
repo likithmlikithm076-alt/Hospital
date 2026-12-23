@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ inv.invoice_number }} — Invoice{% endblock %}
+{% block page_title %}Invoice {{ inv.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-end gap-2 mb-3 no-print">
+  <button type="button" onclick="window.print()" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Print Invoice</button>
+  {% if current_user.is_admin and inv.status != 'void' and inv.amount_paid == 0 %}
+    <form method="post" action="{{ url_for('billing.void_invoice', invoice_id=inv.id) }}" data-confirm="Void invoice {{ inv.invoice_number }}?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-danger btn-sm">Void Invoice</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="cp-card p-4 p-lg-5 print-sheet">
+      <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4 flex-wrap gap-3">
+        <div>
+          <h2 class="h4 fw-bold text-primary mb-1"><i class="bi bi-heart-pulse-fill me-2"></i>{{ hospital_name }}</h2>
+          <div class="small text-muted">{{ hospital_address }}</div>
+          <div class="small text-muted">{{ hospital_phone }} &middot; {{ hospital_email }}</div>
+        </div>
+        <div class="text-md-end">
+          <div class="small text-muted text-uppercase fw-semibold">Tax Invoice</div>
+          <div class="h5 fw-bold mb-1">{{ inv.invoice_number }}</div>
+          <span class="cp-badge {{ inv.status|status_badge }}">{{ inv.status }}</span>
+        </div>
+      </div>
+
+      <div class="row g-3 small mb-4">
+        <div class="col-sm-6">
+          <div class="text-muted fw-semibold text-uppercase mb-1">Billed To</div>
+          <div class="fw-bold fs-6">{{ inv.patient.user.full_name }}</div>
+          <div>Patient ID: {{ inv.patient.patient_code }}</div>
+          <div>{{ inv.patient.user.phone or inv.patient.user.email }}</div>
+          {% if inv.patient.address %}<div class="text-muted">{{ inv.patient.address }}</div>{% endif %}
+        </div>
+        <div class="col-sm-6 text-sm-end">
+          <div><strong>Issue Date:</strong> {{ inv.issue_date.strftime('%d %b %Y') }}</div>
+          <div><strong>Due Date:</strong> {{ inv.due_date.strftime('%d %b %Y') if inv.due_date else 'On Receipt' }}</div>
+          {% if inv.appointment %}
+            <div class="mt-1"><strong>Visit:</strong> {{ inv.appointment.appointment_code }}</div>
+            <div class="text-muted">{{ inv.appointment.doctor.display_name }} ({{ inv.appointment.department.name }})</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="table-responsive mb-4">
+        <table class="table table-bordered align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Description</th><th class="text-center" style="width:80px;">Qty</th><th class="text-end" style="width:130px;">Unit Price</th><th class="text-end" style="width:130px;">Amount</th></tr>
+          </thead>
+          <tbody>
+            {% for item in inv.items %}
+              <tr>
+                <td>{{ item.description }}</td>
+                <td class="text-center tabular-nums">{{ item.quantity }}</td>
+                <td class="text-end tabular-nums">{{ item.unit_price|currency }}</td>
+                <td class="text-end tabular-nums fw-semibold">{{ item.line_total|currency }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="row justify-content-end">
+        <div class="col-sm-6 col-md-5 small">
+          <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><span class="tabular-nums">{{ inv.subtotal|currency }}</span></div>
+          <div class="d-flex justify-content-between mb-1"><span>Discount</span><span class="text-danger tabular-nums">-{{ inv.discount|currency }}</span></div>
+          <div class="d-flex justify-content-between mb-2"><span>Tax ({{ inv.tax_rate }}%)</span><span class="tabular-nums">{{ inv.tax_amount|currency }}</span></div>
+          <div class="d-flex justify-content-between border-top pt-2 fs-6 fw-bold"><span>Total</span><span class="tabular-nums">{{ inv.total_amount|currency }}</span></div>
+          <div class="d-flex justify-content-between text-success mt-1"><span>Paid</span><span class="tabular-nums">{{ inv.amount_paid|currency }}</span></div>
+          <div class="d-flex justify-content-between text-danger fw-bold mt-1"><span>Balance Due</span><span class="tabular-nums">{{ inv.balance_due|currency }}</span></div>
+        </div>
+      </div>
+
+      {% if inv.notes %}
+        <div class="border-top mt-4 pt-3 small text-muted">{{ inv.notes }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4 no-print">
+    {% if current_user.is_admin and inv.status != 'void' and inv.balance_due > 0 %}
+      <div class="cp-card p-4 mb-4">
+        <h3 class="h6 fw-bold text-primary mb-3"><i class="bi bi-credit-card me-1"></i>Record Payment</h3>
+        <form method="post" action="{{ url_for('billing.record_payment', invoice_id=inv.id) }}">
+          {{ payment_form.hidden_tag() }}
+          <div class="mb-3">
+            {{ payment_form.amount.label(class="form-label") }}
+            {{ payment_form.amount(class="form-control", step="0.01", max=inv.balance_due) }}
+          </div>
+          <div class="mb-3">
+            {{ payment_form.payment_method.label(class="form-label") }}
+            {{ payment_form.payment_method(class="form-select") }}
+          </div>
+          <div class="mb-3">
+            {{ payment_form.reference_number.label(class="form-label") }}
+            {{ payment_form.reference_number(class="form-control", placeholder="UPI / Card / Receipt Ref") }}
+          </div>
+          <div class="mb-3">
+            {{ payment_form.notes.label(class="form-label") }}
+            {{ payment_form.notes(class="form-control") }}
+          </div>
+          <button type="submit" class="btn btn-success w-100"><i class="bi bi-check2-circle me-1"></i> Record Payment</button>
+        </form>
+      </div>
+    {% endif %}
+
+    <div class="cp-card overflow-hidden">
+      <div class="cp-card-header"><h3 class="h6 fw-bold mb-0">Payment History</h3></div>
+      <ul class="list-group list-group-flush small">
+        {% for p in inv.payments %}
+          <li class="list-group-item d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-semibold">{{ p.payment_method }}</div>
+              <div class="text-muted">{{ p.paid_at.strftime('%d %b %Y %H:%M') }}</div>
+              {% if p.reference_number %}<div class="text-muted">Ref: {{ p.reference_number }}</div>{% endif %}
+            </div>
+            <span class="fw-bold text-success tabular-nums">{{ p.amount|currency }}</span>
+          </li>
+        {% else %}
+          <li class="list-group-item text-muted text-center py-4">No payments recorded yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

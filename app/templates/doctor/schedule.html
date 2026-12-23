@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}My Schedule — {{ hospital_name }}{% endblock %}
+{% block page_title %}Consultation Schedule{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="cp-card p-4">
+      <h2 class="h6 fw-bold text-primary mb-1">Update Availability &amp; Time Slots</h2>
+      <p class="text-muted small mb-4">Patients will only be able to book open slots matching your configured hours.</p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-4">
+          <label class="form-label d-block">Available Days</label>
+          <div class="d-flex flex-wrap gap-2">
+            {% set current_days = doctor.available_day_list %}
+            {% for day in days_of_week %}
+              <input type="checkbox" class="btn-check" id="day_{{ day }}" name="available_days" value="{{ day }}" {% if day in current_days %}checked{% endif %}>
+              <label class="btn btn-outline-primary btn-sm px-3" for="day_{{ day }}">{{ day }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label" for="slot_start_time">Start Time</label>
+            <input type="time" id="slot_start_time" name="slot_start_time" value="{{ doctor.slot_start_time.strftime('%H:%M') }}" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="slot_end_time">End Time</label>
+            <input type="time" id="slot_end_time" name="slot_end_time" value="{{ doctor.slot_end_time.strftime('%H:%M') }}" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="slot_duration_minutes">Slot Duration</label>
+            <select id="slot_duration_minutes" name="slot_duration_minutes" class="form-select">
+              {% for m in [15, 20, 30, 45, 60] %}
+                <option value="{{ m }}" {% if doctor.slot_duration_minutes == m %}selected{% endif %}>{{ m }} minutes</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="room_number">Room / Cabin Number</label>
+          <input type="text" id="room_number" name="room_number" value="{{ doctor.room_number or '' }}" class="form-control" maxlength="20">
+        </div>
+        <div class="mb-4">
+          <label class="form-label" for="bio">Short Professional Bio</label>
+          <textarea id="bio" name="bio" class="form-control" rows="3" maxlength="600">{{ doctor.bio or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i> Save Schedule</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

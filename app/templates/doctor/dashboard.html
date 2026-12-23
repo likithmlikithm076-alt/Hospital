@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard — {{ hospital_name }}{% endblock %}
+{% block page_title %}Doctor Dashboard{% endblock %}
+
+{% block content %}
+<div class="cp-card p-4 mb-4 bg-white d-flex justify-content-between align-items-center flex-wrap gap-3">
+  <div class="d-flex align-items-center gap-3">
+    <div class="cp-avatar cp-avatar-lg">{{ current_user.initials }}</div>
+    <div>
+      <h2 class="h5 fw-bold mb-1">{{ doctor.display_name }}</h2>
+      <div class="small text-muted">{{ doctor.department.name }} &middot; {{ doctor.specialization }} &middot; Room {{ doctor.room_number or 'TBD' }}</div>
+      <div class="small text-primary mt-1"><i class="bi bi-clock me-1"></i>{{ doctor.available_days }} ({{ doctor.slot_start_time.strftime('%H:%M') }}–{{ doctor.slot_end_time.strftime('%H:%M') }})</div>
+    </div>
+  </div>
+  <a href="{{ url_for('doctor.schedule') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-sliders me-1"></i>Manage Schedule</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div><div class="cp-kpi-label">Today's Queue</div><div class="cp-kpi-value tabular-nums mt-1">{{ stats.today_count }}</div></div>
+      <div class="cp-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-calendar-day-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div><div class="cp-kpi-label">Upcoming Scheduled</div><div class="cp-kpi-value tabular-nums mt-1">{{ stats.upcoming_count }}</div></div>
+      <div class="cp-kpi-icon bg-info-subtle text-info"><i class="bi bi-calendar2-week-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div><div class="cp-kpi-label">Completed Visits</div><div class="cp-kpi-value tabular-nums mt-1">{{ stats.completed_count }}</div></div>
+      <div class="cp-kpi-icon bg-success-subtle text-success"><i class="bi bi-check-circle-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cp-kpi-card d-flex align-items-center justify-content-between">
+      <div><div class="cp-kpi-label">Patients Treated</div><div class="cp-kpi-value tabular-nums mt-1">{{ stats.unique_patients }}</div></div>
+      <div class="cp-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-people-fill"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="cp-card overflow-hidden mb-4">
+      <div class="cp-card-header">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-list-check text-primary me-2"></i>Today's Appointments</h3>
+        <a href="{{ url_for('appointments.list_appointments') }}" class="btn btn-sm btn-outline-secondary">All Appointments</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Slot</th><th>Patient</th><th>Reason</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            {% for a in todays_appointments %}
+              <tr>
+                <td class="fw-bold text-primary tabular-nums">{{ a.slot_label }}</td>
+                <td>
+                  <a href="{{ url_for('doctor.patient_record', patient_id=a.patient.id) }}" class="fw-semibold text-decoration-none text-dark">{{ a.patient.user.full_name }}</a>
+                  <div class="small text-muted">{{ a.patient.patient_code }}</div>
+                </td>
+                <td class="small">{{ a.reason }}</td>
+                <td><span class="cp-badge {{ a.status|status_badge }}">{{ a.status.replace('_',' ') }}</span></td>
+                <td class="text-end text-nowrap">
+                  {% if a.prescription %}
+                    <a href="{{ url_for('prescriptions.detail', prescription_id=a.prescription.id) }}" class="btn btn-sm btn-outline-success">View Rx</a>
+                  {% elif a.status != 'cancelled' %}
+                    <a href="{{ url_for('prescriptions.create', appointment_id=a.id) }}" class="btn btn-sm btn-primary">Write Rx</a>
+                  {% endif %}
+                  <a href="{{ url_for('appointments.detail', appointment_id=a.id) }}" class="btn btn-sm btn-light">Open</a>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4">No appointments scheduled for today.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cp-card overflow-hidden">
+      <div class="cp-card-header"><h3 class="h6 fw-bold mb-0">Upcoming Appointments</h3></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Date &amp; Slot</th><th>Patient</th><th>Reason</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            {% for a in upcoming_appointments %}
+              <tr>
+                <td class="small tabular-nums fw-semibold">{{ a.appointment_date.strftime('%d %b %Y') }}<div class="text-muted">{{ a.slot_label }}</div></td>
+                <td class="small">{{ a.patient.user.full_name }}<div class="text-muted">{{ a.patient.patient_code }}</div></td>
+                <td class="small">{{ a.reason }}</td>
+                <td class="text-end"><a href="{{ url_for('appointments.detail', appointment_id=a.id) }}" class="btn btn-sm btn-light">Open</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No upcoming appointments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cp-card overflow-hidden">
+      <div class="cp-card-header">
+        <h3 class="h6 fw-bold mb-0">Recent Prescriptions</h3>
+        <a href="{{ url_for('prescriptions.list_prescriptions') }}" class="small text-decoration-none">View All</a>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for rx in recent_prescriptions %}
+          <li class="list-group-item">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <a href="{{ url_for('prescriptions.detail', prescription_id=rx.id) }}" class="fw-semibold text-decoration-none text-dark">{{ rx.patient.user.full_name }}</a>
+                <div class="small text-muted">{{ rx.diagnosis|truncate(45) }}</div>
+              </div>
+              <span class="small text-muted">{{ rx.created_at.strftime('%d %b') }}</span>
+            </div>
+          </li>
+        {% else %}
+          <li class="list-group-item text-muted text-center py-4 small">No prescriptions issued yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

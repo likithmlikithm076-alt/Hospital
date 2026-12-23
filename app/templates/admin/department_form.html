@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Add' }} Department — {{ hospital_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Department' if is_edit else 'Add New Department' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="cp-card p-4">
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          <div class="col-md-8">
+            {{ form.name.label(class="form-label") }}
+            {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g., Cardiology") }}
+            {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            {{ form.code.label(class="form-label") }}
+            {{ form.code(class="form-control text-uppercase" + (" is-invalid" if form.code.errors else ""), placeholder="e.g., CARD") }}
+            {% for err in form.code.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-12">
+            {{ form.floor_location.label(class="form-label") }}
+            {{ form.floor_location(class="form-control", placeholder="e.g., Heart Wing, 2nd Floor") }}
+          </div>
+          <div class="col-12">
+            {{ form.description.label(class="form-label") }}
+            {{ form.description(class="form-control", rows=3, placeholder="Brief overview of services offered") }}
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              {{ form.is_active(class="form-check-input") }}
+              {{ form.is_active.label(class="form-check-label") }}
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2 me-1"></i> Save Department</button>
+          <a href="{{ url_for('admin.departments') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

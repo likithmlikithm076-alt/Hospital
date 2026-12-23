@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.user.full_name }} — Patient Record{% endblock %}
+{% block page_title %}Patient Clinical Record{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="cp-card p-4 mb-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="cp-avatar cp-avatar-lg">{{ patient.user.initials }}</div>
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ patient.user.full_name }}</h2>
+          <div class="small text-muted">{{ patient.patient_code }}</div>
+          {% if patient.blood_group %}<span class="cp-badge badge-soft-danger mt-1">Blood: {{ patient.blood_group }}</span>{% endif %}
+        </div>
+      </div>
+      <dl class="row small mb-3">
+        <dt class="col-5 text-muted">Email</dt><dd class="col-7 text-break">{{ patient.user.email }}</dd>
+        <dt class="col-5 text-muted">Phone</dt><dd class="col-7">{{ patient.user.phone or '—' }}</dd>
+        <dt class="col-5 text-muted">Age / Gender</dt><dd class="col-7">{{ (patient.age ~ ' yrs') if patient.age is not none else '—' }} / {{ patient.gender or '—' }}</dd>
+        <dt class="col-5 text-muted">Address</dt><dd class="col-7">{{ patient.address or '—' }}</dd>
+        <dt class="col-5 text-muted">Emergency</dt><dd class="col-7">{{ patient.emergency_contact_name or '—' }}<div class="text-muted">{{ patient.emergency_contact_phone or '' }}</div></dd>
+        <dt class="col-5 text-muted">Allergies</dt><dd class="col-7 text-danger fw-medium">{{ patient.allergies or 'None known' }}</dd>
+        <dt class="col-5 text-muted">History</dt><dd class="col-7">{{ patient.medical_history or '—' }}</dd>
+      </dl>
+      <div class="d-grid gap-2">
+        <a href="{{ url_for('admin.patient_edit', patient_id=patient.id) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit Patient</a>
+        <a href="{{ url_for('appointments.book') }}" class="btn btn-primary btn-sm"><i class="bi bi-calendar-plus me-1"></i>Book Appointment</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="cp-card overflow-hidden mb-4">
+      <div class="cp-card-header"><h3 class="h6 fw-bold mb-0">Appointments ({{ appointments|length }})</h3></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Date</th><th>Doctor</th><th>Reason</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for a in appointments %}
+              <tr>
+                <td class="small">{{ a.appointment_date.strftime('%d %b %Y') }}<div class="text-muted">{{ a.slot_label }}</div></td>
+                <td class="small">{{ a.doctor.display_name }}<div class="text-muted">{{ a.department.name }}</div></td>
+                <td class="small">{{ a.reason }}</td>
+                <td><span class="cp-badge {{ a.status|status_badge }}">{{ a.status.replace('_',' ') }}</span></td>
+                <td class="text-end"><a href="{{ url_for('appointments.detail', appointment_id=a.id) }}" class="btn btn-sm btn-light">Open</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No appointments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cp-card overflow-hidden mb-4">
+      <div class="cp-card-header"><h3 class="h6 fw-bold mb-0">Prescriptions ({{ prescriptions|length }})</h3></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Code</th><th>Doctor</th><th>Diagnosis</th><th>Date</th><th></th></tr></thead>
+          <tbody>
+            {% for rx in prescriptions %}
+              <tr>
+                <td class="small fw-semibold">{{ rx.prescription_code }}</td>
+                <td class="small">{{ rx.doctor.display_name }}</td>
+                <td class="small">{{ rx.diagnosis|truncate(50) }}</td>
+                <td class="small">{{ rx.created_at.strftime('%d %b %Y') }}</td>
+                <td class="text-end"><a href="{{ url_for('prescriptions.detail', prescription_id=rx.id) }}" class="btn btn-sm btn-light">View</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No prescriptions issued yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cp-card overflow-hidden">
+      <div class="cp-card-header"><h3 class="h6 fw-bold mb-0">Invoices ({{ invoices|length }})</h3></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Invoice #</th><th>Date</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for inv in invoices %}
+              <tr>
+                <td class="small fw-semibold">{{ inv.invoice_number }}</td>
+                <td class="small">{{ inv.issue_date.strftime('%d %b %Y') }}</td>
+                <td class="small tabular-nums">{{ inv.total_amount|currency }}</td>
+                <td class="small tabular-nums">{{ inv.amount_paid|currency }}</td>
+                <td><span class="cp-badge {{ inv.status|status_badge }}">{{ inv.status }}</span></td>
+                <td class="text-end"><a href="{{ url_for('billing.detail', invoice_id=inv.id) }}" class="btn btn-sm btn-light">View</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-3">No invoices yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

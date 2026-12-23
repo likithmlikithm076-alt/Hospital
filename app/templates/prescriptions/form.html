@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Write' }} Prescription — {{ hospital_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Prescription' if is_edit else 'New Digital Prescription' }}{% endblock %}
+
+{% block content %}
+<div class="cp-card p-4 mb-4">
+  <div class="row g-3 small mb-3 pb-3 border-bottom">
+    <div class="col-md-4"><strong>Patient:</strong> {{ appt.patient.user.full_name }} ({{ appt.patient.patient_code }})</div>
+    <div class="col-md-4"><strong>Doctor:</strong> {{ appt.doctor.display_name }}</div>
+    <div class="col-md-4"><strong>Appointment:</strong> {{ appt.appointment_code }} &middot; {{ appt.appointment_date.strftime('%d %b %Y') }}</div>
+    {% if appt.patient.allergies %}
+      <div class="col-12 text-danger fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Known Allergies: {{ appt.patient.allergies }}</div>
+    {% endif %}
+  </div>
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        {{ form.diagnosis.label(class="form-label") }}
+        {{ form.diagnosis(class="form-control" + (" is-invalid" if form.diagnosis.errors else ""), rows=2) }}
+        {% for err in form.diagnosis.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="col-md-6">
+        {{ form.symptoms.label(class="form-label") }}
+        {{ form.symptoms(class="form-control", rows=2) }}
+      </div>
+      <div class="col-md-8">
+        {{ form.vital_signs.label(class="form-label") }}
+        {{ form.vital_signs(class="form-control", placeholder="BP: 120/80 mmHg, Pulse: 72 bpm, Temp: 98.4°F") }}
+      </div>
+      <div class="col-md-4">
+        {{ form.follow_up_date.label(class="form-label") }}
+        {{ form.follow_up_date(class="form-control" + (" is-invalid" if form.follow_up_date.errors else "")) }}
+        {% for err in form.follow_up_date.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 fw-bold text-primary mb-0">Prescribed Medicines</h2>
+      <button type="button" id="addMedicineRow" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-circle me-1"></i>Add Medicine</button>
+    </div>
+
+    <div id="medicineRows" class="vstack gap-2 mb-4">
+      {% set row_list = items if items else [None] %}
+      {% for item in row_list %}
+        <div class="med-row border rounded-3 p-3 bg-light">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Medicine Name *</label>
+              <input type="text" name="medicine_name[]" class="form-control form-control-sm" value="{{ item.medicine_name if item else '' }}" placeholder="e.g., Paracetamol" required>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Dosage</label>
+              <input type="text" name="dosage[]" class="form-control form-control-sm" value="{{ item.dosage if item else '' }}" placeholder="500 mg">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Frequency</label>
+              <input type="text" name="frequency[]" class="form-control form-control-sm" value="{{ item.frequency if item else '' }}" placeholder="Twice daily">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Duration</label>
+              <input type="text" name="duration[]" class="form-control form-control-sm" value="{{ item.duration if item else '' }}" placeholder="5 days">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Instructions</label>
+              <input type="text" name="instructions[]" class="form-control form-control-sm" value="{{ item.instructions or '' if item else '' }}" placeholder="After food">
+            </div>
+            <div class="col-md-1 text-end">
+              <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="mb-4">
+      {{ form.advice.label(class="form-label") }}
+      {{ form.advice(class="form-control", rows=3, placeholder="Rest, hydration, dietary advice, warning signs...") }}
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i> Save Prescription</button>
+      <a href="{{ url_for('appointments.detail', appointment_id=appt.id) }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<template id="medicineRowTemplate">
+  <div class="med-row border rounded-3 p-3 bg-light">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Medicine Name *</label>
+        <input type="text" name="medicine_name[]" class="form-control form-control-sm" placeholder="e.g., Amoxicillin" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Dosage</label>
+        <input type="text" name="dosage[]" class="form-control form-control-sm" placeholder="500 mg">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Frequency</label>
+        <input type="text" name="frequency[]" class="form-control form-control-sm" placeholder="Twice daily">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Duration</label>
+        <input type="text" name="duration[]" class="form-control form-control-sm" placeholder="5 days">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Instructions</label>
+        <input type="text" name="instructions[]" class="form-control form-control-sm" placeholder="After food">
+      </div>
+      <div class="col-md-1 text-end">
+        <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove"><i class="bi bi-trash"></i></button>
+      </div>
+    </div>
+  </div>
+</template>
+{% endblock %}

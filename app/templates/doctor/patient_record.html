@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.user.full_name }} — Clinical Record{% endblock %}
+{% block page_title %}Patient Clinical Summary{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="cp-card p-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="cp-avatar cp-avatar-lg">{{ patient.user.initials }}</div>
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ patient.user.full_name }}</h2>
+          <div class="small text-muted">{{ patient.patient_code }}</div>
+          {% if patient.blood_group %}<span class="cp-badge badge-soft-danger mt-1">{{ patient.blood_group }}</span>{% endif %}
+        </div>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Age / Gender</dt><dd class="col-7">{{ (patient.age ~ ' yrs') if patient.age is not none else '—' }} / {{ patient.gender or '—' }}</dd>
+        <dt class="col-5 text-muted">Phone</dt><dd class="col-7">{{ patient.user.phone or '—' }}</dd>
+        <dt class="col-5 text-muted">Allergies</dt><dd class="col-7 text-danger fw-semibold">{{ patient.allergies or 'None known' }}</dd>
+        <dt class="col-5 text-muted">Medical History</dt><dd class="col-7">{{ patient.medical_history or '—' }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="cp-card overflow-hidden mb-4">
+      <div class="cp-card-header"><h3 class="h6 fw-bold mb-0">Consultations with You</h3></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Date &amp; Slot</th><th>Reason</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            {% for a in appointments %}
+              <tr>
+                <td class="small">{{ a.appointment_date.strftime('%d %b %Y') }}<div class="text-muted">{{ a.slot_label }}</div></td>
+                <td class="small">{{ a.reason }}</td>
+                <td><span class="cp-badge {{ a.status|status_badge }}">{{ a.status.replace('_',' ') }}</span></td>
+                <td class="text-end">
+                  {% if a.prescription %}
+                    <a href="{{ url_for('prescriptions.detail', prescription_id=a.prescription.id) }}" class="btn btn-sm btn-outline-success">View Rx</a>
+                  {% elif a.status != 'cancelled' %}
+                    <a href="{{ url_for('prescriptions.create', appointment_id=a.id) }}" class="btn btn-sm btn-primary">Write Rx</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cp-card overflow-hidden">
+      <div class="cp-card-header"><h3 class="h6 fw-bold mb-0">Prescription History</h3></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Code</th><th>Doctor</th><th>Diagnosis</th><th>Date</th><th></th></tr></thead>
+          <tbody>
+            {% for rx in prescriptions %}
+              <tr>
+                <td class="small fw-semibold">{{ rx.prescription_code }}</td>
+                <td class="small">{{ rx.doctor.display_name }}</td>
+                <td class="small">{{ rx.diagnosis|truncate(50) }}</td>
+                <td class="small">{{ rx.created_at.strftime('%d %b %Y') }}</td>
+                <td class="text-end"><a href="{{ url_for('prescriptions.detail', prescription_id=rx.id) }}" class="btn btn-sm btn-light">Open</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No prescriptions on file.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import render_pagination %}
+{% block title %}Appointments — {{ hospital_name }}{% endblock %}
+{% block page_title %}Appointments{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-4">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search code, patient, doctor, reason...">
+    </div>
+    <div class="col-md-2">
+      <select name="status" class="form-select">
+        <option value="">All Status</option>
+        {% for s in ['scheduled','completed','cancelled','no_show'] %}
+          <option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s.replace('_',' ')|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <input type="date" name="date" value="{{ selected_date }}" class="form-control">
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+    <div class="col-md-2 d-grid">
+      {% if current_user.is_patient or current_user.is_admin %}
+        <a href="{{ url_for('appointments.book') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Book Slot</a>
+      {% else %}
+        <a href="{{ url_for('appointments.list_appointments') }}" class="btn btn-outline-secondary">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Date &amp; Slot</th>
+          <th>Patient</th>
+          <th>Doctor</th>
+          <th>Reason</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in pagination.items %}
+          <tr>
+            <td class="small fw-semibold text-primary">{{ a.appointment_code }}</td>
+            <td class="small tabular-nums fw-semibold">{{ a.appointment_date.strftime('%d %b %Y') }}<div class="text-muted">{{ a.slot_label }}</div></td>
+            <td class="small">{{ a.patient.user.full_name }}<div class="text-muted">{{ a.patient.patient_code }}</div></td>
+            <td class="small">{{ a.doctor.display_name }}<div class="text-muted">{{ a.department.name }}</div></td>
+            <td class="small text-truncate" style="max-width:210px;">{{ a.reason }}</td>
+            <td><span class="cp-badge {{ a.status|status_badge }}">{{ a.status.replace('_',' ') }}</span></td>
+            <td class="text-end">
+              <a href="{{ url_for('appointments.detail', appointment_id=a.id) }}" class="btn btn-sm btn-outline-primary">Open</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No appointments found matching your criteria.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{ render_pagination(pagination, 'appointments.list_appointments') }}
+{% endblock %}

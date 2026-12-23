@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ rx.prescription_code }} — Prescription{% endblock %}
+{% block page_title %}Prescription {{ rx.prescription_code }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-end gap-2 mb-3 no-print">
+  {% if current_user.is_admin or (current_user.is_doctor and current_user.doctor_profile.id == rx.doctor_id) %}
+    <a href="{{ url_for('prescriptions.edit', prescription_id=rx.id) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {% endif %}
+  <button type="button" onclick="window.print()" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Print Prescription</button>
+</div>
+
+<div class="cp-card p-4 p-lg-5 print-sheet">
+  <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4 flex-wrap gap-3">
+    <div>
+      <h2 class="h4 fw-bold text-primary mb-1"><i class="bi bi-heart-pulse-fill me-2"></i>{{ hospital_name }}</h2>
+      <div class="small text-muted">{{ hospital_address }}</div>
+      <div class="small text-muted">{{ hospital_phone }} &middot; {{ hospital_email }}</div>
+    </div>
+    <div class="text-md-end">
+      <div class="fw-bold fs-5 text-dark">{{ rx.doctor.display_name }}</div>
+      <div class="small text-primary">{{ rx.doctor.qualification }}</div>
+      <div class="small text-muted">{{ rx.doctor.department.name }} &middot; Room {{ rx.doctor.room_number or 'TBD' }}</div>
+    </div>
+  </div>
+
+  <div class="row g-3 small bg-light rounded-3 p-3 mb-4">
+    <div class="col-sm-4"><strong>Patient:</strong> {{ rx.patient.user.full_name }}</div>
+    <div class="col-sm-4"><strong>Patient ID:</strong> {{ rx.patient.patient_code }}</div>
+    <div class="col-sm-4"><strong>Rx Date:</strong> {{ rx.created_at.strftime('%d %b %Y') }}</div>
+    <div class="col-sm-4"><strong>Age / Gender:</strong> {{ (rx.patient.age ~ ' yrs') if rx.patient.age is not none else '—' }} / {{ rx.patient.gender or '—' }}</div>
+    <div class="col-sm-4"><strong>Blood Group:</strong> {{ rx.patient.blood_group or '—' }}</div>
+    <div class="col-sm-4"><strong>Rx Code:</strong> {{ rx.prescription_code }}</div>
+  </div>
+
+  {% if rx.vital_signs %}
+    <div class="mb-3"><strong class="small text-uppercase text-muted">Vital Signs:</strong> <span class="ms-2">{{ rx.vital_signs }}</span></div>
+  {% endif %}
+  {% if rx.symptoms %}
+    <div class="mb-3"><strong class="small text-uppercase text-muted">Symptoms:</strong> <p class="mb-0 mt-1">{{ rx.symptoms }}</p></div>
+  {% endif %}
+  <div class="mb-4"><strong class="small text-uppercase text-muted">Diagnosis:</strong> <p class="mb-0 mt-1 fw-semibold text-dark">{{ rx.diagnosis }}</p></div>
+
+  <h3 class="h5 fw-bold text-primary mb-2"><span class="me-1">℞</span> Medications</h3>
+  <div class="table-responsive mb-4">
+    <table class="table table-bordered align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>#</th><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr>
+      </thead>
+      <tbody>
+        {% for item in rx.items %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td class="fw-semibold">{{ item.medicine_name }}</td>
+            <td>{{ item.dosage }}</td>
+            <td>{{ item.frequency }}</td>
+            <td>{{ item.duration }}</td>
+            <td class="small">{{ item.instructions or '—' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if rx.advice %}
+    <div class="mb-4">
+      <strong class="small text-uppercase text-muted">Advice &amp; Care Instructions:</strong>
+      <p class="mb-0 mt-1">{{ rx.advice }}</p>
+    </div>
+  {% endif %}
+
+  <div class="d-flex justify-content-between align-items-end pt-4 border-top mt-4">
+    <div class="small text-muted">
+      {% if rx.follow_up_date %}
+        <strong>Next Follow-Up:</strong> <span class="text-primary fw-semibold">{{ rx.follow_up_date.strftime('%d %b %Y') }}</span>
+      {% else %}
+        Follow up if symptoms persist.
+      {% endif %}
+    </div>
+    <div class="text-center">
+      <div class="border-bottom border-dark mb-1" style="width: 190px; height: 28px;"></div>
+      <div class="small fw-semibold">{{ rx.doctor.display_name }}</div>
+      <div class="small text-muted">Authorized Signature</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

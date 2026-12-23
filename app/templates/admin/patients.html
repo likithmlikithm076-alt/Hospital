@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import render_pagination %}
+{% block title %}Patients — {{ hospital_name }}{% endblock %}
+{% block page_title %}Patient Management{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search name, Patient ID, email, or phone...">
+    </div>
+    <div class="col-md-3">
+      <select name="blood_group" class="form-select">
+        <option value="">All Blood Groups</option>
+        {% for bg in ['A+','A-','B+','B-','AB+','AB-','O+','O-'] %}
+          <option value="{{ bg }}" {% if selected_blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+    <div class="col-md-2 d-grid">
+      <a href="{{ url_for('admin.patient_create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Add Patient</a>
+    </div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Contact</th>
+          <th>Age / Gender</th>
+          <th>Blood Group</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pagination.items %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="cp-avatar">{{ p.user.initials }}</div>
+                <div>
+                  <a href="{{ url_for('admin.patient_detail', patient_id=p.id) }}" class="fw-semibold text-decoration-none text-dark">{{ p.user.full_name }}</a>
+                  <div class="small text-muted">{{ p.patient_code }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="small">{{ p.user.email }}<div class="text-muted">{{ p.user.phone or '—' }}</div></td>
+            <td class="small">{{ (p.age ~ ' yrs') if p.age is not none else '—' }} / {{ p.gender or '—' }}</td>
+            <td>{% if p.blood_group %}<span class="cp-badge badge-soft-danger">{{ p.blood_group }}</span>{% else %}—{% endif %}</td>
+            <td>
+              {% if p.user.is_active %}<span class="cp-badge badge-soft-success">Active</span>{% else %}<span class="cp-badge badge-soft-danger">Inactive</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('admin.patient_detail', patient_id=p.id) }}" class="btn btn-sm btn-outline-secondary me-1" title="View Record"><i class="bi bi-eye"></i></a>
+              <a href="{{ url_for('admin.patient_edit', patient_id=p.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Edit"><i class="bi bi-pencil"></i></a>
+              <form method="post" action="{{ url_for('admin.patient_toggle_status', patient_id=p.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary me-1" title="Toggle Status"><i class="bi bi-power"></i></button>
+              </form>
+              <form method="post" action="{{ url_for('admin.patient_delete', patient_id=p.id) }}" class="d-inline" data-confirm="Remove patient '{{ p.user.full_name }}'?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No patients found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{ render_pagination(pagination, 'admin.patients') }}
+{% endblock %}

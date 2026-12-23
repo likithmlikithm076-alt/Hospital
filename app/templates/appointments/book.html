@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Book Appointment — {{ hospital_name }}{% endblock %}
+{% block page_title %}Book an Appointment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-9">
+    <div class="cp-card p-4">
+      <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+        <div>
+          <h2 class="h5 fw-bold mb-0">Schedule a Consultation</h2>
+          <p class="small text-muted mb-0">Real-time slot checking prevents double-booking automatically.</p>
+        </div>
+        <span class="cp-badge badge-soft-success"><i class="bi bi-shield-check"></i> Double-Book Protected</span>
+      </div>
+
+      <form id="appointmentBookingForm" method="post" novalidate data-currency="{{ hospital_currency }}">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          {% if current_user.is_admin %}
+            <div class="col-12">
+              {{ form.patient_id.label(class="form-label") }}
+              {{ form.patient_id(class="form-select" + (" is-invalid" if form.patient_id.errors else "")) }}
+              {% for err in form.patient_id.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="col-md-6">
+            {{ form.department_id.label(class="form-label") }}
+            {{ form.department_id(class="form-select" + (" is-invalid" if form.department_id.errors else "")) }}
+            {% for err in form.department_id.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.doctor_id.label(class="form-label") }}
+            {{ form.doctor_id(class="form-select" + (" is-invalid" if form.doctor_id.errors else "")) }}
+            {% for err in form.doctor_id.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+
+          <div class="col-12">
+            <div id="selectedDoctorSummary" class="bg-light border rounded-3 p-3 d-none"></div>
+          </div>
+
+          <div class="col-md-5">
+            {{ form.appointment_date.label(class="form-label") }}
+            {{ form.appointment_date(class="form-control" + (" is-invalid" if form.appointment_date.errors else "")) }}
+            {% for err in form.appointment_date.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-7">
+            <label class="form-label" for="time_slot">Available Time Slots</label>
+            <select id="time_slot" name="time_slot" class="form-select d-none" data-initial="{{ form.time_slot.data or '' }}">
+              {% for val, label in form.time_slot.choices %}
+                <option value="{{ val }}" {% if form.time_slot.data == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <div id="slotStatus" class="small text-muted mb-2">Loading available slots...</div>
+            <div id="slotGrid" class="slot-grid"></div>
+            {% for err in form.time_slot.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+
+          <div class="col-12">
+            {{ form.reason.label(class="form-label") }}
+            {{ form.reason(class="form-control" + (" is-invalid" if form.reason.errors else ""), placeholder="Briefly describe symptoms or reason for visit") }}
+            {% for err in form.reason.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-12">
+            {{ form.notes.label(class="form-label") }}
+            {{ form.notes(class="form-control", rows=2, placeholder="Any prior reports, medications, or special requests") }}
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary btn-lg px-4">
+            <i class="bi bi-calendar-check me-1"></i> Confirm Appointment
+          </button>
+          <a href="{{ url_for('appointments.list_appointments') }}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

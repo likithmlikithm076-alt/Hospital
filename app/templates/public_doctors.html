@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Our Doctors — {{ hospital_name }}{% endblock %}
+
+{% block public_content %}
+<div class="bg-white border-bottom py-4">
+  <div class="container">
+    <h1 class="h3 fw-bold mb-1">Find a Specialist</h1>
+    <p class="text-muted mb-3">Search active doctors by name, department, or clinical specialty.</p>
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label">Search</label>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="e.g., Cardiology, Dr. Kavita, Migraine">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Department</label>
+        <select name="department" class="form-select">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.id }}" {% if selected_department == d.id %}selected{% endif %}>{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-search me-1"></i> Filter</button>
+        <a href="{{ url_for('main.public_doctors') }}" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="container py-5">
+  <div class="row g-4">
+    {% for doc in doctors %}
+      <div class="col-md-6 col-lg-4">
+        <div class="cp-card p-4 h-100 d-flex flex-column">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="cp-avatar cp-avatar-lg">{{ doc.user.initials }}</div>
+            <div>
+              <h2 class="h5 fw-bold mb-0">{{ doc.display_name }}</h2>
+              <span class="cp-badge badge-soft-primary mt-1">{{ doc.department.name }}</span>
+            </div>
+          </div>
+          <div class="small fw-semibold text-dark mb-1">{{ doc.specialization }}</div>
+          <div class="small text-muted mb-2">{{ doc.qualification }}</div>
+          <p class="small text-muted flex-grow-1">{{ doc.bio or 'Dedicated to compassionate, evidence-based patient care.' }}</p>
+          <div class="bg-light rounded-3 p-3 small mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Experience</span>
+              <strong>{{ doc.experience_years }} years</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Available Days</span>
+              <strong>{{ doc.available_days }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Hours / Room</span>
+              <strong>{{ doc.slot_start_time.strftime('%H:%M') }}–{{ doc.slot_end_time.strftime('%H:%M') }} ({{ doc.room_number or 'TBD' }})</strong>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Consultation Fee</span>
+              <strong class="text-primary">{{ doc.consultation_fee|currency }}</strong>
+            </div>
+          </div>
+          <a href="{{ url_for('appointments.book', doctor_id=doc.id) }}" class="btn btn-primary w-100">
+            <i class="bi bi-calendar-plus me-1"></i> Book Appointment
+          </a>
+        </div>
+      </div>
+    {% else %}
+      <div class="col-12">
+        <div class="cp-card p-5 text-center text-muted">
+          <i class="bi bi-search fs-1 d-block mb-2 opacity-50"></i>
+          No doctors matched your filter. Try clearing the search.
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

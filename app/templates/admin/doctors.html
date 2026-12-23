@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import render_pagination %}
+{% block title %}Doctors — {{ hospital_name }}{% endblock %}
+{% block page_title %}Doctor Management{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search name, code, email, specialization...">
+    </div>
+    <div class="col-md-3">
+      <select name="department" class="form-select">
+        <option value="">All Departments</option>
+        {% for d in departments %}
+          <option value="{{ d.id }}" {% if selected_department == d.id %}selected{% endif %}>{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+    <div class="col-md-2 d-grid">
+      <a href="{{ url_for('admin.doctor_create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Add Doctor</a>
+    </div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr>
+          <th>Doctor</th>
+          <th>Department</th>
+          <th>Schedule</th>
+          <th>Fee</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in pagination.items %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="cp-avatar">{{ doc.user.initials }}</div>
+                <div>
+                  <div class="fw-semibold">{{ doc.display_name }}</div>
+                  <div class="small text-muted">{{ doc.employee_code }} &middot; {{ doc.user.email }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="small">
+              <span class="cp-badge badge-soft-primary mb-1">{{ doc.department.name }}</span>
+              <div class="text-muted">{{ doc.specialization }}</div>
+            </td>
+            <td class="small">
+              <div>{{ doc.available_days }}</div>
+              <div class="text-muted">{{ doc.slot_start_time.strftime('%H:%M') }}–{{ doc.slot_end_time.strftime('%H:%M') }} (Room {{ doc.room_number or 'TBD' }})</div>
+            </td>
+            <td class="fw-semibold tabular-nums">{{ doc.consultation_fee|currency }}</td>
+            <td>
+              {% if doc.user.is_active %}
+                <span class="cp-badge badge-soft-success">Active</span>
+              {% else %}
+                <span class="cp-badge badge-soft-danger">Inactive</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('admin.doctor_edit', doctor_id=doc.id) }}" class="btn btn-sm btn-outline-primary me-1"><i class="bi bi-pencil"></i></a>
+              <form method="post" action="{{ url_for('admin.doctor_toggle_status', doctor_id=doc.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary me-1" title="Toggle Active Status">
+                  <i class="bi bi-power"></i>
+                </button>
+              </form>
+              <form method="post" action="{{ url_for('admin.doctor_delete', doctor_id=doc.id) }}" class="d-inline" data-confirm="Remove doctor '{{ doc.display_name }}'?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No doctors found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{ render_pagination(pagination, 'admin.doctors') }}
+{% endblock %}

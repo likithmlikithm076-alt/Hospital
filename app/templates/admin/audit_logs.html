@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import render_pagination %}
+{% block title %}Audit Logs — {{ hospital_name }}{% endblock %}
+{% block page_title %}Security Audit Logs{% endblock %}
+
+{% block content %}
+<div class="cp-card overflow-hidden">
+  <div class="cp-card-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">System &amp; Security Event Trail</h2>
+      <div class="small text-muted">Tracks logins, CRUD actions, cancellations, prescriptions, and billing events.</div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>User</th>
+          <th>Action</th>
+          <th>Entity</th>
+          <th>Details</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in pagination.items %}
+          <tr>
+            <td class="small tabular-nums text-nowrap">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td class="small">{{ log.user.full_name if log.user else 'System' }}{% if log.user %}<div class="text-muted">{{ log.user.role }}</div>{% endif %}</td>
+            <td><span class="cp-badge badge-soft-primary">{{ log.action }}</span></td>
+            <td class="small">{{ log.entity_type }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td>
+            <td class="small">{{ log.details or '—' }}</td>
+            <td class="small text-muted">{{ log.ip_address or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No audit events recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{ render_pagination(pagination, 'admin.audit_logs') }}
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ appt.appointment_code }} — Appointment Details{% endblock %}
+{% block page_title %}Appointment {{ appt.appointment_code }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="cp-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+          <span class="small text-muted">Appointment Reference</span>
+          <h2 class="h4 fw-bold text-primary mb-0">{{ appt.appointment_code }}</h2>
+        </div>
+        <span class="cp-badge {{ appt.status|status_badge }} fs-6">{{ appt.status.replace('_',' ') }}</span>
+      </div>
+      <div class="row g-3 small bg-light rounded-3 p-3 mb-4">
+        <div class="col-sm-4">
+          <div class="text-muted">Date</div>
+          <div class="fw-bold fs-6">{{ appt.appointment_date.strftime('%d %b %Y') }}</div>
+        </div>
+        <div class="col-sm-4">
+          <div class="text-muted">Time Slot</div>
+          <div class="fw-bold fs-6 text-primary">{{ appt.slot_label }}</div>
+        </div>
+        <div class="col-sm-4">
+          <div class="text-muted">Consultation Fee</div>
+          <div class="fw-bold fs-6 tabular-nums">{{ appt.doctor.consultation_fee|currency }}</div>
+        </div>
+      </div>
+
+      <div class="row g-4 mb-3">
+        <div class="col-md-6">
+          <div class="small text-muted fw-semibold text-uppercase mb-1">Patient</div>
+          <div class="fw-bold">{{ appt.patient.user.full_name }}</div>
+          <div class="small text-muted">{{ appt.patient.patient_code }} &middot; {{ appt.patient.user.phone or appt.patient.user.email }}</div>
+          {% if appt.patient.allergies %}
+            <div class="small text-danger mt-1"><i class="bi bi-exclamation-triangle me-1"></i>Allergies: {{ appt.patient.allergies }}</div>
+          {% endif %}
+        </div>
+        <div class="col-md-6">
+          <div class="small text-muted fw-semibold text-uppercase mb-1">Doctor</div>
+          <div class="fw-bold">{{ appt.doctor.display_name }}</div>
+          <div class="small text-muted">{{ appt.department.name }} &middot; Room {{ appt.doctor.room_number or 'TBD' }}</div>
+          <div class="small text-muted">{{ appt.doctor.specialization }}</div>
+        </div>
+      </div>
+
+      <hr>
+      <div class="mb-2">
+        <div class="small text-muted fw-semibold text-uppercase">Reason for Visit</div>
+        <p class="mb-2">{{ appt.reason }}</p>
+      </div>
+      {% if appt.notes %}
+        <div class="mb-2">
+          <div class="small text-muted fw-semibold text-uppercase">Additional Notes</div>
+          <p class="mb-2 text-muted">{{ appt.notes }}</p>
+        </div>
+      {% endif %}
+      {% if appt.status == 'cancelled' and appt.cancellation_reason %}
+        <div class="alert alert-danger mb-0 mt-3 small">
+          <strong>Cancelled:</strong> {{ appt.cancellation_reason }}
+          {% if appt.cancelled_by %}<div class="opacity-75">By {{ appt.cancelled_by.full_name }} ({{ appt.cancelled_by.role|title }})</div>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    {% if appt.can_cancel %}
+      <div class="cp-card p-4 border-danger border-opacity-25">
+        <h3 class="h6 fw-bold text-danger mb-2"><i class="bi bi-x-circle me-1"></i>Cancel Appointment</h3>
+        <p class="small text-muted mb-3">Cancelling releases this time slot immediately so it can be re-booked.</p>
+        <form method="post" action="{{ url_for('appointments.cancel', appointment_id=appt.id) }}" data-confirm="Are you sure you want to cancel this appointment?">
+          {{ cancel_form.hidden_tag() }}
+          <div class="input-group">
+            {{ cancel_form.cancellation_reason(class="form-control", placeholder="Reason for cancellation (required)") }}
+            <button type="submit" class="btn btn-danger">Cancel Visit</button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cp-card p-4 mb-4">
+      <h3 class="h6 fw-bold mb-3">Clinical &amp; Billing Actions</h3>
+      <div class="d-grid gap-2">
+        {% if appt.prescription %}
+          <a href="{{ url_for('prescriptions.detail', prescription_id=appt.prescription.id) }}" class="btn btn-success">
+            <i class="bi bi-file-earmark-medical me-1"></i> View Prescription
+          </a>
+        {% elif (current_user.is_doctor or current_user.is_admin) and appt.status != 'cancelled' %}
+          <a href="{{ url_for('prescriptions.create', appointment_id=appt.id) }}" class="btn btn-primary">
+            <i class="bi bi-prescription2 me-1"></i> Write Prescription
+          </a>
+        {% endif %}
+
+        {% if appt.invoice %}
+          <a href="{{ url_for('billing.detail', invoice_id=appt.invoice.id) }}" class="btn btn-outline-primary">
+            <i class="bi bi-receipt me-1"></i> View Invoice ({{ appt.invoice.status|title }})
+          </a>
+        {% elif current_user.is_admin and appt.status != 'cancelled' %}
+          <a href="{{ url_for('billing.create', appointment_id=appt.id) }}" class="btn btn-outline-primary">
+            <i class="bi bi-receipt-cutoff me-1"></i> Generate Invoice
+          </a>
+        {% endif %}
+
+        {% if (current_user.is_doctor or current_user.is_admin) and appt.status == 'scheduled' %}
+          <form method="post" action="{{ url_for('appointments.update_status', appointment_id=appt.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="completed">
+            <button type="submit" class="btn btn-outline-success w-100"><i class="bi bi-check2-circle me-1"></i> Mark Completed</button>
+          </form>
+          <form method="post" action="{{ url_for('appointments.update_status', appointment_id=appt.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="no_show">
+            <button type="submit" class="btn btn-outline-secondary w-100">Mark No-Show</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="cp-card p-4 small text-muted">
+      <div class="d-flex justify-content-between mb-1"><span>Created</span><span>{{ appt.created_at.strftime('%d %b %Y %H:%M') }}</span></div>
+      <div class="d-flex justify-content-between"><span>Updated</span><span>{{ appt.updated_at.strftime('%d %b %Y %H:%M') }}</span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

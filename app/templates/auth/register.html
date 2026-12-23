@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Patient Registration — {{ hospital_name }}{% endblock %}
+
+{% block public_content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="cp-card p-4 p-lg-5">
+        <div class="text-center mb-4">
+          <div class="cp-feature-icon mx-auto mb-3"><i class="bi bi-person-plus-fill"></i></div>
+          <h1 class="h3 fw-bold mb-1">Patient Registration</h1>
+          <p class="text-muted small mb-0">Register to book specialist appointments and view prescriptions online.</p>
+        </div>
+        <form method="post" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="row g-3">
+            <div class="col-md-6">
+              {{ form.full_name.label(class="form-label") }}
+              {{ form.full_name(class="form-control" + (" is-invalid" if form.full_name.errors else ""), placeholder="Full legal name") }}
+              {% for err in form.full_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              {{ form.email.label(class="form-label") }}
+              {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="you@example.com") }}
+              {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              {{ form.phone.label(class="form-label") }}
+              {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else ""), placeholder="+91 98765 43210") }}
+              {% for err in form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              {{ form.date_of_birth.label(class="form-label") }}
+              {{ form.date_of_birth(class="form-control" + (" is-invalid" if form.date_of_birth.errors else "")) }}
+              {% for err in form.date_of_birth.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              {{ form.gender.label(class="form-label") }}
+              {{ form.gender(class="form-select") }}
+            </div>
+            <div class="col-md-6">
+              {{ form.blood_group.label(class="form-label") }}
+              {{ form.blood_group(class="form-select") }}
+            </div>
+            <div class="col-12">
+              {{ form.address.label(class="form-label") }}
+              {{ form.address(class="form-control", rows=2, placeholder="Residential address") }}
+            </div>
+            <div class="col-md-6">
+              {{ form.password.label(class="form-label") }}
+              {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Min 8 chars, letters + numbers") }}
+              {% for err in form.password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              {{ form.confirm_password.label(class="form-label") }}
+              {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else "")) }}
+              {% for err in form.confirm_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg w-100 mt-4 fw-semibold">
+            <i class="bi bi-check2-circle me-1"></i> Create Patient Account
+          </button>
+        </form>
+        <div class="text-center small text-muted mt-4">
+          Already registered? <a href="{{ url_for('auth.login') }}" class="fw-semibold text-primary text-decoration-none">Sign in here</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

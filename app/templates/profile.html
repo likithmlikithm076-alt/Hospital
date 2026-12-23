@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Security & Password — {{ hospital_name }}{% endblock %}
+{% block page_title %}Account Security{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="cp-card p-4">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="cp-avatar cp-avatar-lg">{{ current_user.initials }}</div>
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ current_user.full_name }}</h2>
+          <div class="text-muted small">{{ current_user.email }}</div>
+          <span class="cp-badge badge-soft-primary mt-1">{{ current_user.role|title }} Account</span>
+        </div>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Phone</dt>
+        <dd class="col-7">{{ current_user.phone or 'Not provided' }}</dd>
+        <dt class="col-5 text-muted">Status</dt>
+        <dd class="col-7"><span class="cp-badge badge-soft-success">Active</span></dd>
+        <dt class="col-5 text-muted">Member Since</dt>
+        <dd class="col-7">{{ current_user.created_at.strftime('%d %b %Y') }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="cp-card p-4">
+      <h2 class="h5 fw-bold mb-1"><i class="bi bi-shield-lock text-primary me-2"></i>Change Password</h2>
+      <p class="text-muted small mb-4">Use at least 8 characters with both letters and numbers.</p>
+      <form method="post" novalidate>
+        {{ password_form.hidden_tag() }}
+        <div class="mb-3">
+          {{ password_form.current_password.label(class="form-label") }}
+          {{ password_form.current_password(class="form-control" + (" is-invalid" if password_form.current_password.errors else "")) }}
+          {% for err in password_form.current_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            {{ password_form.new_password.label(class="form-label") }}
+            {{ password_form.new_password(class="form-control" + (" is-invalid" if password_form.new_password.errors else "")) }}
+            {% for err in password_form.new_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ password_form.confirm_password.label(class="form-label") }}
+            {{ password_form.confirm_password(class="form-control" + (" is-invalid" if password_form.confirm_password.errors else "")) }}
+            {% for err in password_form.confirm_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+        {{ password_form.submit(class="btn btn-primary px-4") }}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
