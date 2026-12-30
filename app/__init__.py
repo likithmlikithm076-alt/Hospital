@@ -44,7 +44,7 @@ def create_app(config_name: str | None = None) -> Flask:
                 from app.models import User
                 from app.seed import seed_demo_data
 
-                if User.query.count() == 0:
+                if not User.query.filter_by(email="admin@carepulse.example.com").first():
                     seed_demo_data()
             except Exception as exc:
                 app.logger.error("AUTO_INIT_DB failed: %s", exc)
