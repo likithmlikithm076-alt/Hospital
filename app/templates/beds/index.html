@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Beds & Rooms — {{ hospital_name }}{% endblock %}
+{% block page_title %}Hospital Beds &amp; Rooms{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label">Total Beds</div>
+      <div class="cp-kpi-value tabular-nums">{{ stats.total }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label text-success">Available</div>
+      <div class="cp-kpi-value tabular-nums text-success">{{ stats.available }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label text-danger">Occupied</div>
+      <div class="cp-kpi-value tabular-nums text-danger">{{ stats.occupied }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card">
+      <div class="cp-kpi-label text-warning">Emergency / Maint.</div>
+      <div class="cp-kpi-value tabular-nums">{{ stats.emergency }} / {{ stats.maintenance }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <form method="get" class="d-flex gap-2 flex-wrap">
+    <select name="category" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <a href="{{ url_for('beds.admissions') }}" class="btn btn-sm btn-outline-secondary">Admission History</a>
+  </form>
+  {% if current_user.is_admin %}
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('beds.room_create') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-door-open me-1"></i>Add Room</a>
+      <a href="{{ url_for('beds.bed_create') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-square me-1"></i>Add Bed</a>
+      <a href="{{ url_for('beds.admit') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Admit Patient</a>
+    </div>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  {% for room in rooms %}
+    <div class="col-lg-6">
+      <div class="cp-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <h3 class="h6 fw-bold mb-0">Room {{ room.room_number }} <span class="cp-badge badge-soft-info ms-1">{{ room.category }}</span></h3>
+            <div class="small text-muted">{{ room.floor or 'Main Block' }} &middot; {{ room.daily_rate|currency }}/day</div>
+          </div>
+          {% if current_user.is_admin %}
+            <a href="{{ url_for('beds.room_edit', room_id=room.id) }}" class="btn btn-sm btn-light"><i class="bi bi-pencil"></i></a>
+          {% endif %}
+        </div>
+        <div class="row g-2">
+          {% for bed in room.beds %}
+            <div class="col-sm-6">
+              <div class="border rounded-3 p-2 small h-100 {% if bed.status == 'available' %}bg-success-subtle border-success border-opacity-25{% elif bed.status == 'occupied' %}bg-danger-subtle border-danger border-opacity-25{% else %}bg-warning-subtle border-warning border-opacity-25{% endif %}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <strong>Bed {{ bed.bed_number }}</strong>
+                  <span class="cp-badge {{ bed.status|status_badge }}">{{ bed.status }}</span>
+                </div>
+                {% if bed.status == 'occupied' and bed.active_admission %}
+                  <div class="fw-semibold">{{ bed.active_admission.patient.user.full_name }}</div>
+                  <div class="text-muted">{{ bed.active_admission.admission_code }} ({{ bed.active_admission.admission_type }})</div>
+                {% elif bed.status == 'available' and current_user.is_admin %}
+                  <div class="d-flex gap-1 mt-1">
+                    <a href="{{ url_for('beds.admit', bed_id=bed.id) }}" class="btn btn-xs btn-sm btn-success py-0 px-2">Admit</a>
+                    <form method="post" action="{{ url_for('beds.bed_status', bed_id=bed.id) }}" class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="status" value="maintenance">
+                      <button type="submit" class="btn btn-sm btn-outline-warning py-0 px-2">Maint.</button>
+                    </form>
+                  </div>
+                {% elif bed.status == 'maintenance' and current_user.is_admin %}
+                  <form method="post" action="{{ url_for('beds.bed_status', bed_id=bed.id) }}" class="mt-1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="status" value="available">
+                    <button type="submit" class="btn btn-sm btn-outline-success py-0 px-2">Mark Available</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          {% else %}
+            <div class="col-12 small text-muted">No beds configured in this room.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="col-12"><div class="cp-card p-4 text-center text-muted">No rooms found.</div></div>
+  {% endfor %}
+</div>
+
+{% if active_admissions %}
+  <div class="cp-card overflow-hidden">
+    <div class="cp-card-header"><h2 class="h6 fw-bold mb-0">Currently Admitted Patients</h2></div>
+    <div class="table-responsive">
+      <table class="table cp-table mb-0">
+        <thead>
+          <tr><th>Code</th><th>Patient</th><th>Bed</th><th>Type</th><th>Days</th><th>Est. Room Charge</th><th class="text-end">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for adm in active_admissions %}
+            <tr>
+              <td class="small fw-semibold">{{ adm.admission_code }}</td>
+              <td>{{ adm.patient.user.full_name }}<div class="small text-muted">{{ adm.patient.patient_code }}</div></td>
+              <td class="small">{{ adm.bed.label }}<div class="text-muted">{{ adm.bed.room.category }}</div></td>
+              <td><span class="cp-badge {{ adm.admission_type|status_badge }}">{{ adm.admission_type }}</span></td>
+              <td class="tabular-nums">{{ adm.stay_days }}</td>
+              <td class="tabular-nums fw-semibold">{{ adm.computed_room_charge|currency }}</td>
+              <td class="text-end text-nowrap">
+                {% if current_user.is_admin %}
+                  <form method="post" action="{{ url_for('beds.discharge', admission_id=adm.id) }}" class="d-inline" data-confirm="Discharge {{ adm.patient.user.full_name }} and generate room invoice?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="generate_invoice" value="1">
+                    <button type="submit" class="btn btn-sm btn-success">Discharge</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

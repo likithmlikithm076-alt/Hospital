@@ -332,3 +332,82 @@ def test_doctor_prescription_and_admin_billing_flow(app, client):
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.content_type
     assert b"APT-DEMO-008" in csv_res.data
+
+    # PDF exports for prescription, invoice, and reports
+    with app.app_context():
+        rx_id = Prescription.query.first().id
+    assert client.get(f"/prescriptions/{rx_id}/pdf").status_code == 200
+    assert client.get(f"/billing/{inv_id}/pdf").status_code == 200
+    pdf_rep = client.get("/reports/export-pdf/appointments")
+    assert pdf_rep.status_code == 200
+    assert "application/pdf" in pdf_rep.content_type
+
+
+def test_new_modules_beds_lab_pharmacy_staff_notifications(app, client):
+    login_as(client, "admin@carepulse.example.com", "Admin@12345")
+
+    assert client.get("/beds/").status_code == 200
+    assert client.get("/beds/admissions").status_code == 200
+    assert client.get("/lab/").status_code == 200
+    assert client.get("/pharmacy/").status_code == 200
+    assert client.get("/staff/").status_code == 200
+    assert client.get("/notifications/").status_code == 200
+    assert client.get("/notifications/api/unread").status_code == 200
+
+    # Pharmacy: prevent negative stock
+    from app.models import Medicine
+    with app.app_context():
+        med = Medicine.query.filter_by(medicine_code="MED-0002").first()
+        assert med is not None
+        med_id = med.id
+        orig_qty = med.quantity
+
+    token = get_csrf_token(client, "/pharmacy/")
+    res = client.post(
+        f"/pharmacy/{med_id}/stock",
+        data={
+            "csrf_token": token,
+            "transaction_type": "out",
+            "quantity": str(orig_qty + 50),
+            "reason": "Test over-dispense",
+        },
+        follow_redirects=True,
+    )
+    assert res.status_code == 200
+    assert b"Cannot dispense" in res.data
+    with app.app_context():
+        assert db.session.get(Medicine, med_id).quantity == orig_qty
+
+    # Mark all notifications read
+    ntoken = get_csrf_token(client, "/notifications/")
+    client.post("/notifications/read-all", data={"csrf_token": ntoken}, follow_redirects=True)
+    unread = client.get("/notifications/api/unread").get_json()
+    assert unread["unread_count"] == 0
+
+
+def test_forgot_and_reset_password_flow(app, client):
+    token = get_csrf_token(client, "/auth/forgot-password")
+    res = client.post(
+        "/auth/forgot-password",
+        data={"csrf_token": token, "email": "aarav.sharma@example.com"},
+        follow_redirects=True,
+    )
+    assert res.status_code == 200
+    assert b"/auth/reset-password/" in res.data
+
+    from app.security import generate_reset_token
+    with app.app_context():
+        reset_tok = generate_reset_token("aarav.sharma@example.com")
+
+    rtok = get_csrf_token(client, f"/auth/reset-password/{reset_tok}")
+    reset_res = client.post(
+        f"/auth/reset-password/{reset_tok}",
+        data={
+            "csrf_token": rtok,
+            "new_password": "NewPassword99",
+            "confirm_password": "NewPassword99",
+        },
+        follow_redirects=True,
+    )
+    assert reset_res.status_code == 200
+    assert b"reset successfully" in reset_res.data

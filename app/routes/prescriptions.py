@@ -1,10 +1,12 @@
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.forms import PrescriptionForm
 from app.models import Appointment, Doctor, Patient, Prescription, PrescriptionItem, User
 from app.security import log_audit, roles_required
+from app.services.notifications import create_notification
+from app.services.pdf import build_prescription_pdf
 from app.utils import generate_prescription_code
 
 prescriptions_bp = Blueprint("prescriptions", __name__, url_prefix="/prescriptions")
@@ -128,6 +130,13 @@ def create(appointment_id: int):
             appt.status = "completed"
             appt.sync_slot_keys()
 
+        create_notification(
+            appt.patient.user_id,
+            f"Prescription Ready ({rx.prescription_code})",
+            f"{appt.doctor.display_name} issued a prescription for your visit on {appt.appointment_date.strftime('%d %b %Y')}.",
+            category="prescription",
+            link_url=f"/prescriptions/{rx.id}",
+        )
         log_audit("PRESCRIPTION_CREATED", "Prescription", rx.id, f"{rx.prescription_code}")
         db.session.commit()
         flash(f"Prescription {rx.prescription_code} saved successfully.", "success")
@@ -143,6 +152,20 @@ def detail(prescription_id: int):
     if not _can_view_prescription(rx):
         abort(403)
     return render_template("prescriptions/detail.html", rx=rx)
+
+
+@prescriptions_bp.route("/<int:prescription_id>/pdf")
+@login_required
+def download_pdf(prescription_id: int):
+    rx = db.get_or_404(Prescription, prescription_id)
+    if not _can_view_prescription(rx):
+        abort(403)
+    pdf_bytes = build_prescription_pdf(rx, current_app.config)
+    return Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{rx.prescription_code}.pdf"'},
+    )
 
 
 @prescriptions_bp.route("/<int:prescription_id>/edit", methods=["GET", "POST"])

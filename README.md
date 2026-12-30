@@ -18,9 +18,15 @@ All patients, doctors, prescriptions, and billing entries in the seed script are
   - **Patient Management:** Register/edit patients, view unified medical history (appointments, prescriptions, invoices).
   - **Appointments:** Smart booking flow, filtering, cancellation with reason, status updates (`completed` / `no_show`).
   - **Doctor Dashboard & Schedule:** Today's patient queue, upcoming schedule, personal patient list, self-managed slot hours.
-  - **Digital Prescriptions:** Dynamic multi-medicine editor with diagnosis, vitals, follow-up date, and printable Rx layout.
-  - **Billing & Payments:** Itemized invoices with live subtotal/discount/tax calculation, partial & full payment tracking (UPI, Card, Cash, Bank Transfer, Insurance), voiding unpaid bills.
-  - **Reports & CSV Exports:** Date-range filtered analytics with department workload charts, payment method breakdown, and formula-safe CSV exports (`appointments`, `revenue`, `patients`, `doctors`).
+  - **Digital Prescriptions:** Dynamic multi-medicine editor with diagnosis, vitals, follow-up date, printable Rx layout, and **PDF download** (`ReportLab`).
+  - **Billing & Payments:** Itemized invoices with live subtotal/discount/tax calculation, partial & full payment tracking (UPI, Card, Cash, Bank Transfer, Insurance), voiding unpaid bills, and **PDF download**.
+  - **Beds, Rooms & Admissions:** Visual bed board across General Ward, Semi-Private, Private, ICU, and Emergency Ward with DB-level double-occupancy lock, admission/discharge workflow, bed transfers, and automatic room charge invoicing.
+  - **Laboratory & Medical Reports:** Test catalog & pricing, lab order tracking (`ordered` → `in_progress` → `completed`), validated file uploads (PDF/PNG/JPG, max 5 MB), and authorized downloads.
+  - **Pharmacy & Medicine Inventory:** Stock tracking, batch/expiry monitoring, low-stock and expiry alerts, negative-stock prevention, and transaction ledger.
+  - **Staff Management:** Manage nurses, receptionists, lab technicians, pharmacists, and administrative staff with shift and department assignment.
+  - **Notifications:** Top-bar notification bell dropdown, unread counter badge, mark as read / mark all read, and full history.
+  - **Security:** Login rate limiting, CSRF protection, RBAC, password change, timed **Forgot / Reset Password** tokens, audit logs, and open-redirect guards.
+  - **Reports & Exports:** Date-range filtered analytics with department workload charts, payment method breakdown, and formula-safe **CSV & PDF** exports (`appointments`, `revenue`, `pending_payments`, `patients`, `doctors`, `beds`, `admissions`, `medicines`).
 
 ---
 

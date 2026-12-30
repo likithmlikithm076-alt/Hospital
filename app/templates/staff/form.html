@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Add' }} Staff — {{ hospital_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Staff Member' if is_edit else 'Add Staff Member' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="cp-card p-4">
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          <div class="col-md-6">
+            {{ form.full_name.label(class="form-label") }}
+            {{ form.full_name(class="form-control") }}
+            {% for err in form.full_name.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.role_title.label(class="form-label") }}
+            {{ form.role_title(class="form-select") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.email.label(class="form-label") }}
+            {{ form.email(class="form-control") }}
+            {% for err in form.email.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.phone.label(class="form-label") }}
+            {{ form.phone(class="form-control") }}
+            {% for err in form.phone.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            {{ form.department_id.label(class="form-label") }}
+            {{ form.department_id(class="form-select") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.shift.label(class="form-label") }}
+            {{ form.shift(class="form-select") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.join_date.label(class="form-label") }}
+            {{ form.join_date(class="form-control") }}
+          </div>
+          <div class="col-12">
+            {{ form.notes.label(class="form-label") }}
+            {{ form.notes(class="form-control") }}
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              {{ form.is_active(class="form-check-input") }}
+              {{ form.is_active.label(class="form-check-label") }}
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary">{{ form.submit.label.text }}</button>
+          <a href="{{ url_for('staff.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

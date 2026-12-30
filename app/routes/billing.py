@@ -1,13 +1,15 @@
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.forms import InvoiceForm, PaymentForm
 from app.models import Appointment, Invoice, InvoiceItem, Patient, Payment, User, quantize_money
 from app.security import log_audit, roles_required
+from app.services.notifications import create_notification
+from app.services.pdf import build_invoice_pdf
 from app.utils import generate_invoice_number
 
 billing_bp = Blueprint("billing", __name__, url_prefix="/billing")
@@ -174,6 +176,13 @@ def create(appointment_id: int | None = None):
             db.session.add(InvoiceItem(invoice_id=inv.id, **line))
         db.session.flush()
         inv.recalculate_totals()
+        create_notification(
+            inv.patient.user_id,
+            f"New Invoice {inv.invoice_number}",
+            f"An invoice for {inv.total_amount:.2f} has been generated.",
+            category="billing",
+            link_url=f"/billing/{inv.id}",
+        )
         log_audit("INVOICE_CREATED", "Invoice", inv.id, f"{inv.invoice_number} total {inv.total_amount}")
         db.session.commit()
         flash(f"Invoice {inv.invoice_number} created.", "success")
@@ -190,6 +199,20 @@ def detail(invoice_id: int):
         abort(403)
     payment_form = PaymentForm(amount=inv.balance_due)
     return render_template("billing/detail.html", inv=inv, payment_form=payment_form)
+
+
+@billing_bp.route("/<int:invoice_id>/pdf")
+@login_required
+def download_pdf(invoice_id: int):
+    inv = db.get_or_404(Invoice, invoice_id)
+    if not _can_view_invoice(inv):
+        abort(403)
+    pdf_bytes = build_invoice_pdf(inv, current_app.config)
+    return Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{inv.invoice_number}.pdf"'},
+    )
 
 
 @billing_bp.route("/<int:invoice_id>/pay", methods=["POST"])
@@ -224,6 +247,13 @@ def record_payment(invoice_id: int):
         db.session.add(payment)
         db.session.flush()
         inv.recalculate_totals()
+        create_notification(
+            inv.patient.user_id,
+            f"Payment Received ({inv.invoice_number})",
+            f"Payment of {pay_amount:.2f} via {payment.payment_method} recorded. Balance: {inv.balance_due:.2f}.",
+            category="payment",
+            link_url=f"/billing/{inv.id}",
+        )
         log_audit(
             "PAYMENT_RECORDED",
             "Invoice",

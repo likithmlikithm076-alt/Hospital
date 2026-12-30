@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Lab & Medical Reports — {{ hospital_name }}{% endblock %}
+{% block page_title %}Laboratory &amp; Medical Reports{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search order code, patient, or test...">
+    </div>
+    <div class="col-md-3">
+      <select name="status" class="form-select">
+        <option value="">All Statuses</option>
+        <option value="ordered" {% if selected_status == 'ordered' %}selected{% endif %}>Ordered</option>
+        <option value="in_progress" {% if selected_status == 'in_progress' %}selected{% endif %}>In Progress</option>
+        <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>Completed</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+    {% if current_user.is_admin or current_user.is_doctor %}
+      <div class="col-md-2 d-grid">
+        <a href="{{ url_for('lab.order_create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Order Test</a>
+      </div>
+    {% endif %}
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden mb-4">
+  <div class="cp-card-header">
+    <h2 class="h6 fw-bold mb-0">Laboratory Test Orders</h2>
+    {% if current_user.is_admin %}
+      <a href="{{ url_for('lab.test_create') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Add Test Type</a>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr><th>Order</th><th>Patient</th><th>Test</th><th>Status</th><th>Result</th>{% if current_user.is_admin or current_user.is_doctor %}<th class="text-end">Update</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for ord in orders %}
+          <tr>
+            <td class="small fw-semibold">{{ ord.order_code }}<div class="text-muted">{{ ord.ordered_at.strftime('%d %b %Y') }}</div></td>
+            <td>{{ ord.patient.user.full_name }}<div class="small text-muted">{{ ord.patient.patient_code }}</div></td>
+            <td class="small">{{ ord.test.name }}<div class="text-muted">{{ ord.test.category }} &middot; {{ ord.test.price|currency }}</div></td>
+            <td><span class="cp-badge {{ ord.status|status_badge }}">{{ ord.status.replace('_', ' ') }}</span></td>
+            <td class="small">{{ ord.result_value or 'Pending' }}</td>
+            {% if current_user.is_admin or current_user.is_doctor %}
+              <td class="text-end" style="min-width:260px;">
+                <form method="post" action="{{ url_for('lab.order_update', order_id=ord.id) }}" class="d-flex gap-1 justify-content-end flex-wrap">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="text" name="result_value" value="{{ ord.result_value or '' }}" class="form-control form-control-sm" style="width:120px;" placeholder="Result">
+                  <select name="status" class="form-select form-select-sm" style="width:110px;">
+                    <option value="ordered" {% if ord.status == 'ordered' %}selected{% endif %}>Ordered</option>
+                    <option value="in_progress" {% if ord.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                    <option value="completed" {% if ord.status == 'completed' %}selected{% endif %}>Completed</option>
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-success">Save</button>
+                </form>
+              </td>
+            {% endif %}
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No lab orders recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="cp-card overflow-hidden h-100">
+      <div class="cp-card-header"><h2 class="h6 fw-bold mb-0">Uploaded Medical Reports</h2></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0">
+          <thead><tr><th>Report</th><th>Patient</th><th>File</th><th class="text-end">Download</th></tr></thead>
+          <tbody>
+            {% for rpt in reports %}
+              <tr>
+                <td class="small fw-semibold">{{ rpt.title }}<div class="text-muted">{{ rpt.report_code }} &middot; {{ rpt.category }}</div></td>
+                <td class="small">{{ rpt.patient.user.full_name }}</td>
+                <td class="small text-muted">{{ rpt.original_filename }}</td>
+                <td class="text-end">
+                  <a href="{{ url_for('lab.report_download', report_id=rpt.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i>Download</a>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-4">No medical reports uploaded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="cp-card overflow-hidden h-100">
+      <div class="cp-card-header"><h2 class="h6 fw-bold mb-0">Test Catalog &amp; Pricing</h2></div>
+      <div class="table-responsive">
+        <table class="table cp-table mb-0 small">
+          <thead><tr><th>Test</th><th>Category</th><th class="text-end">Price</th></tr></thead>
+          <tbody>
+            {% for t in tests %}
+              <tr>
+                <td class="fw-semibold">{{ t.name }}</td>
+                <td class="text-muted">{{ t.category }}</td>
+                <td class="text-end tabular-nums">{{ t.price|currency }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="text-center text-muted py-3">No lab tests configured.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

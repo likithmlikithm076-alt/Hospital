@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Reschedule {{ appt.appointment_code }} — {{ hospital_name }}{% endblock %}
+{% block page_title %}Reschedule Appointment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="cp-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ appt.appointment_code }}</h2>
+          <div class="small text-muted">Current slot: {{ appt.appointment_date.strftime('%d %b %Y') }} at {{ appt.slot_label }} with {{ appt.doctor.display_name }}</div>
+        </div>
+        <a href="{{ url_for('appointments.detail', appointment_id=appt.id) }}" class="btn btn-sm btn-outline-secondary">Back</a>
+      </div>
+
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            {{ form.appointment_date.label(class="form-label") }}
+            {{ form.appointment_date(class="form-control", id="reschedDate") }}
+            {% for err in form.appointment_date.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.time_slot.label(class="form-label") }}
+            {{ form.time_slot(class="form-select", id="reschedSlot") }}
+            {% for err in form.time_slot.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+        <div id="reschedStatus" class="small text-muted mb-3"></div>
+        <div class="mb-3">
+          {{ form.reason.label(class="form-label") }}
+          {{ form.reason(class="form-control", placeholder="Optional reason for rescheduling") }}
+        </div>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-calendar2-check me-1"></i>Confirm Reschedule</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const dateEl = document.getElementById('reschedDate');
+  const slotEl = document.getElementById('reschedSlot');
+  const statusEl = document.getElementById('reschedStatus');
+  const doctorId = {{ appt.doctor_id }};
+
+  async function refreshReschedSlots() {
+    if (!dateEl.value) return;
+    statusEl.textContent = 'Checking available slots...';
+    try {
+      const res = await fetch(`/appointments/api/slots?doctor_id=${doctorId}&date=${encodeURIComponent(dateEl.value)}`);
+      const data = await res.json();
+      slotEl.innerHTML = '';
+      if (!data.available) {
+        statusEl.textContent = data.message || 'Doctor unavailable on this date.';
+        return;
+      }
+      let open = 0;
+      data.slots.forEach((s) => {
+        if (s.selectable) {
+          open++;
+          const opt = document.createElement('option');
+          opt.value = s.value;
+          opt.textContent = s.label;
+          slotEl.appendChild(opt);
+        }
+      });
+      statusEl.textContent = open ? `${open} open slot(s) available.` : 'No open slots on this date.';
+    } catch {
+      statusEl.textContent = 'Could not load slots right now.';
+    }
+  }
+  dateEl.addEventListener('change', refreshReschedSlots);
+</script>
+{% endblock %}

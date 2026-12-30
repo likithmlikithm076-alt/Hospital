@@ -51,6 +51,18 @@
           <a class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}" href="{{ url_for('billing.list_invoices') }}">
             <i class="bi bi-receipt-cutoff"></i> Billing
           </a>
+          <a class="nav-link {% if request.blueprint == 'beds' %}active{% endif %}" href="{{ url_for('beds.index') }}">
+            <i class="bi bi-hospital"></i> Beds &amp; Rooms
+          </a>
+          <a class="nav-link {% if request.blueprint == 'lab' %}active{% endif %}" href="{{ url_for('lab.index') }}">
+            <i class="bi bi-clipboard2-pulse"></i> Lab &amp; Reports
+          </a>
+          <a class="nav-link {% if request.blueprint == 'pharmacy' %}active{% endif %}" href="{{ url_for('pharmacy.index') }}">
+            <i class="bi bi-capsule"></i> Pharmacy
+          </a>
+          <a class="nav-link {% if request.blueprint == 'staff' %}active{% endif %}" href="{{ url_for('staff.index') }}">
+            <i class="bi bi-person-workspace"></i> Staff
+          </a>
           <div class="cp-nav-section">Insights & Security</div>
           <a class="nav-link {% if request.blueprint == 'reports' %}active{% endif %}" href="{{ url_for('reports.index') }}">
             <i class="bi bi-bar-chart-line"></i> Reports
@@ -71,6 +83,12 @@
           </a>
           <a class="nav-link {% if request.blueprint == 'prescriptions' %}active{% endif %}" href="{{ url_for('prescriptions.list_prescriptions') }}">
             <i class="bi bi-file-earmark-medical"></i> Prescriptions
+          </a>
+          <a class="nav-link {% if request.blueprint == 'lab' %}active{% endif %}" href="{{ url_for('lab.index') }}">
+            <i class="bi bi-clipboard2-pulse"></i> Lab &amp; Reports
+          </a>
+          <a class="nav-link {% if request.blueprint == 'beds' %}active{% endif %}" href="{{ url_for('beds.index') }}">
+            <i class="bi bi-hospital"></i> Ward &amp; Beds
           </a>
           <a class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}" href="{{ url_for('billing.list_invoices') }}">
             <i class="bi bi-receipt"></i> Visit Invoices
@@ -93,6 +111,9 @@
           <a class="nav-link {% if request.blueprint == 'prescriptions' %}active{% endif %}" href="{{ url_for('prescriptions.list_prescriptions') }}">
             <i class="bi bi-file-earmark-medical"></i> Prescriptions
           </a>
+          <a class="nav-link {% if request.blueprint == 'lab' %}active{% endif %}" href="{{ url_for('lab.index') }}">
+            <i class="bi bi-clipboard2-pulse"></i> Medical Reports
+          </a>
           <a class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}" href="{{ url_for('billing.list_invoices') }}">
             <i class="bi bi-receipt-cutoff"></i> Bills & Payments
           </a>
@@ -103,6 +124,12 @@
         {% endif %}
 
         <div class="cp-nav-section">Account</div>
+        <a class="nav-link {% if request.blueprint == 'notifications' %}active{% endif %}" href="{{ url_for('notifications.index') }}">
+          <i class="bi bi-bell"></i> Notifications
+          {% if unread_notifications > 0 %}
+            <span class="badge bg-warning text-dark ms-auto">{{ unread_notifications }}</span>
+          {% endif %}
+        </a>
         <a class="nav-link {% if request.endpoint == 'main.profile' %}active{% endif %}" href="{{ url_for('main.profile') }}">
           <i class="bi bi-key"></i> Security & Password
         </a>
@@ -144,6 +171,41 @@
               <i class="bi bi-plus-circle"></i> Book Appointment
             </a>
           {% endif %}
+          <div class="dropdown">
+            <button class="btn btn-sm btn-light position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+              <i class="bi bi-bell fs-6"></i>
+              {% if unread_notifications > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.62rem;">
+                  {{ unread_notifications if unread_notifications < 100 else '99+' }}
+                </span>
+              {% endif %}
+            </button>
+            <div class="dropdown-menu dropdown-menu-end shadow p-0" style="width: 310px;">
+              <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
+                <span class="fw-bold small">Notifications</span>
+                {% if unread_notifications > 0 %}
+                  <form method="post" action="{{ url_for('notifications.mark_all_read') }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small">Mark all read</button>
+                  </form>
+                {% endif %}
+              </div>
+              <div style="max-height: 260px; overflow-y: auto;">
+                {% for note in recent_notifications %}
+                  <a href="{{ note.link_url or url_for('notifications.index') }}" class="dropdown-item px-3 py-2 border-bottom text-wrap {% if not note.is_read %}bg-primary-subtle bg-opacity-25{% endif %}">
+                    <div class="d-flex justify-content-between small">
+                      <span class="fw-semibold text-dark">{{ note.title }}</span>
+                    </div>
+                    <div class="small text-muted">{{ note.message }}</div>
+                    <div class="text-muted" style="font-size:0.7rem;">{{ note.created_at.strftime('%d %b %H:%M') }}</div>
+                  </a>
+                {% else %}
+                  <div class="px-3 py-4 text-center small text-muted">No notifications yet.</div>
+                {% endfor %}
+              </div>
+              <a href="{{ url_for('notifications.index') }}" class="dropdown-item text-center small text-primary fw-semibold py-2">View all notifications</a>
+            </div>
+          </div>
           <span class="cp-badge badge-soft-info d-none d-md-inline-flex">
             <i class="bi bi-shield-lock"></i> {{ current_user.role|title }}
           </span>

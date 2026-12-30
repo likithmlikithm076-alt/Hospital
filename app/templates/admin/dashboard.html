@@ -46,6 +46,33 @@
   </div>
 </div>
 
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card py-3">
+      <div class="cp-kpi-label">Available Beds</div>
+      <div class="cp-kpi-value fs-4 text-success tabular-nums">{{ stats.available_beds }} <span class="small text-muted fw-normal">/ {{ stats.total_beds }}</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card py-3">
+      <div class="cp-kpi-label">Occupied Beds</div>
+      <div class="cp-kpi-value fs-4 text-danger tabular-nums">{{ stats.occupied_beds }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card py-3">
+      <div class="cp-kpi-label">Emergency Admitted</div>
+      <div class="cp-kpi-value fs-4 text-warning tabular-nums">{{ stats.emergency_admissions }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cp-kpi-card py-3">
+      <div class="cp-kpi-label">Low-Stock Medicines</div>
+      <div class="cp-kpi-value fs-4 text-info tabular-nums">{{ stats.low_stock_medicines }}</div>
+    </div>
+  </div>
+</div>
+
 <div class="row g-4 mb-4">
   <div class="col-lg-8">
     <div class="cp-card p-3 p-md-4 h-100">

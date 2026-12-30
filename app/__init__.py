@@ -33,6 +33,26 @@ def create_app(config_name: str | None = None) -> Flask:
     @app.context_processor
     def inject_hospital_meta():
         from datetime import date
+        from flask_login import current_user
+
+        unread_notifications = 0
+        recent_notifications = []
+        if current_user and current_user.is_authenticated:
+            try:
+                from app.models import Notification
+
+                unread_notifications = Notification.query.filter_by(
+                    user_id=current_user.id, is_read=False
+                ).count()
+                recent_notifications = (
+                    Notification.query.filter_by(user_id=current_user.id)
+                    .order_by(Notification.created_at.desc())
+                    .limit(5)
+                    .all()
+                )
+            except Exception:
+                unread_notifications = 0
+                recent_notifications = []
 
         return {
             "hospital_name": app.config["HOSPITAL_NAME"],
@@ -42,6 +62,8 @@ def create_app(config_name: str | None = None) -> Flask:
             "hospital_email": app.config["HOSPITAL_EMAIL"],
             "hospital_currency": app.config["HOSPITAL_CURRENCY"],
             "current_year": date.today().year,
+            "unread_notifications": unread_notifications,
+            "recent_notifications": recent_notifications,
         }
 
     # Security response headers
@@ -56,12 +78,17 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.routes.admin import admin_bp
     from app.routes.appointments import appointments_bp
     from app.routes.auth import auth_bp
+    from app.routes.beds import beds_bp
     from app.routes.billing import billing_bp
     from app.routes.doctor import doctor_bp
+    from app.routes.lab import lab_bp
     from app.routes.main import main_bp
+    from app.routes.notifications import notifications_bp
     from app.routes.patient import patient_bp
+    from app.routes.pharmacy import pharmacy_bp
     from app.routes.prescriptions import prescriptions_bp
     from app.routes.reports import reports_bp
+    from app.routes.staff import staff_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
@@ -72,6 +99,11 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(prescriptions_bp)
     app.register_blueprint(billing_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(beds_bp)
+    app.register_blueprint(lab_bp)
+    app.register_blueprint(pharmacy_bp)
+    app.register_blueprint(staff_bp)
+    app.register_blueprint(notifications_bp)
 
     # Error handlers
     @app.errorhandler(403)

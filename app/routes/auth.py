@@ -1,10 +1,20 @@
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app.extensions import db
-from app.forms import LoginForm, PatientRegisterForm
+from app.forms import ForgotPasswordForm, LoginForm, PatientRegisterForm, ResetPasswordForm
 from app.models import Patient, User
-from app.security import is_safe_url, log_audit, redirect_to_dashboard
+from app.security import (
+    clear_login_failures,
+    generate_reset_token,
+    is_login_rate_limited,
+    is_safe_url,
+    log_audit,
+    record_login_failure,
+    redirect_to_dashboard,
+    verify_reset_token,
+)
+from app.services.notifications import create_notification
 from app.utils import generate_patient_code
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -18,14 +28,20 @@ def login():
     form = LoginForm()
     if form.validate_on_submit():
         email = form.email.data.strip().lower()
+        if is_login_rate_limited(email):
+            flash("Too many failed login attempts. Please wait a few minutes and try again.", "danger")
+            return render_template("auth/login.html", form=form), 429
+
         user = User.query.filter_by(email=email).first()
         if not user or not user.check_password(form.password.data):
+            record_login_failure(email)
             flash("Invalid email or password. Please try again.", "danger")
             return render_template("auth/login.html", form=form), 401
         if not user.is_active:
             flash("Your account has been deactivated. Please contact the hospital admin.", "warning")
             return render_template("auth/login.html", form=form), 403
 
+        clear_login_failures(email)
         login_user(user, remember=form.remember.data)
         log_audit("USER_LOGIN", "User", user.id, f"{user.role} signed in")
         db.session.commit()
@@ -92,3 +108,61 @@ def logout():
     logout_user()
     flash("You have been signed out safely.", "info")
     return redirect(url_for("main.index"))
+
+
+@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if current_user.is_authenticated:
+        return redirect_to_dashboard()
+
+    form = ForgotPasswordForm()
+    demo_reset_link = None
+    if form.validate_on_submit():
+        email = form.email.data.strip().lower()
+        user = User.query.filter_by(email=email, is_active=True).first()
+        if user:
+            token = generate_reset_token(user.email)
+            reset_url = url_for("auth.reset_password", token=token, _external=True)
+            log_audit("PASSWORD_RESET_REQUESTED", "User", user.id, "Generated timed recovery token")
+            db.session.commit()
+            if current_app.config.get("DEBUG") or current_app.config.get("TESTING"):
+                demo_reset_link = reset_url
+        flash(
+            "If an active account matches that email, a secure password recovery link has been generated (valid for 30 minutes).",
+            "info",
+        )
+    return render_template("auth/forgot_password.html", form=form, demo_reset_link=demo_reset_link)
+
+
+@auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token: str):
+    if current_user.is_authenticated:
+        return redirect_to_dashboard()
+
+    email = verify_reset_token(token)
+    if not email:
+        flash("That password recovery link is invalid or has expired. Please request a new one.", "danger")
+        return redirect(url_for("auth.forgot_password"))
+
+    user = User.query.filter_by(email=email, is_active=True).first()
+    if not user:
+        flash("Account not found or inactive.", "danger")
+        return redirect(url_for("auth.login"))
+
+    form = ResetPasswordForm()
+    if form.validate_on_submit():
+        user.set_password(form.new_password.data)
+        clear_login_failures(user.email)
+        create_notification(
+            user.id,
+            "Password Reset Successful",
+            "Your CarePulse account password was reset using a recovery link.",
+            category="security",
+            link_url="/profile",
+        )
+        log_audit("PASSWORD_RESET_COMPLETED", "User", user.id, "User reset password via token")
+        db.session.commit()
+        flash("Your password has been reset successfully. You can now sign in.", "success")
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/reset_password.html", form=form)

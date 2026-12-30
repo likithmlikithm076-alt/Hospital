@@ -7,6 +7,7 @@
   {% if current_user.is_admin or (current_user.is_doctor and current_user.doctor_profile.id == rx.doctor_id) %}
     <a href="{{ url_for('prescriptions.edit', prescription_id=rx.id) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
   {% endif %}
+  <a href="{{ url_for('prescriptions.download_pdf', prescription_id=rx.id) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
   <button type="button" onclick="window.print()" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Print Prescription</button>
 </div>
 

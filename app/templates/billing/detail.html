@@ -4,6 +4,7 @@
 
 {% block content %}
 <div class="d-flex justify-content-end gap-2 mb-3 no-print">
+  <a href="{{ url_for('billing.download_pdf', invoice_id=inv.id) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
   <button type="button" onclick="window.print()" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Print Invoice</button>
   {% if current_user.is_admin and inv.status != 'void' and inv.amount_paid == 0 %}
     <form method="post" action="{{ url_for('billing.void_invoice', invoice_id=inv.id) }}" data-confirm="Void invoice {{ inv.invoice_number }}?">

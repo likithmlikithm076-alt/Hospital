@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Add' }} Medicine — {{ hospital_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Medicine' if is_edit else 'Add Medicine to Inventory' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="cp-card p-4">
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          <div class="col-md-6">{{ form.name.label(class="form-label") }}{{ form.name(class="form-control") }}</div>
+          <div class="col-md-6">{{ form.category.label(class="form-label") }}{{ form.category(class="form-control", placeholder="Antibiotic, Analgesic, Cardiac...") }}</div>
+          <div class="col-md-6">{{ form.manufacturer.label(class="form-label") }}{{ form.manufacturer(class="form-control") }}</div>
+          <div class="col-md-6">{{ form.batch_number.label(class="form-label") }}{{ form.batch_number(class="form-control") }}</div>
+          <div class="col-md-4">{{ form.quantity.label(class="form-label") }}{{ form.quantity(class="form-control") }}</div>
+          <div class="col-md-4">{{ form.reorder_level.label(class="form-label") }}{{ form.reorder_level(class="form-control") }}</div>
+          <div class="col-md-4">{{ form.unit_price.label(class="form-label") }}{{ form.unit_price(class="form-control", step="0.01") }}</div>
+          <div class="col-md-6">{{ form.manufacturing_date.label(class="form-label") }}{{ form.manufacturing_date(class="form-control") }}</div>
+          <div class="col-md-6">{{ form.expiry_date.label(class="form-label") }}{{ form.expiry_date(class="form-control") }}</div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary">{{ form.submit.label.text }}</button>
+          <a href="{{ url_for('pharmacy.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

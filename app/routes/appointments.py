@@ -5,9 +5,10 @@ from flask_login import current_user, login_required
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.forms import AppointmentBookingForm, AppointmentCancelForm
+from app.forms import AppointmentBookingForm, AppointmentCancelForm, AppointmentRescheduleForm
 from app.models import Appointment, Department, Doctor, Patient, User, utc_now
 from app.security import log_audit, roles_required
+from app.services.notifications import create_notification, notify_admins
 from app.utils import generate_appointment_code, parse_iso_date
 
 appointments_bp = Blueprint("appointments", __name__, url_prefix="/appointments")
@@ -42,7 +43,7 @@ def _available_slots_for_doctor(doctor: Doctor, target_date: date) -> dict:
         .filter(
             Appointment.doctor_id == doctor.id,
             Appointment.appointment_date == target_date,
-            Appointment.status.in_(["scheduled", "completed"]),
+            Appointment.status.in_(["pending", "confirmed", "scheduled", "rescheduled", "completed"]),
         )
         .all()
     }
@@ -127,7 +128,7 @@ def list_appointments():
     elif current_user.is_patient:
         query = query.filter(Appointment.patient_id == current_user.patient_profile.id)
 
-    if status in ("scheduled", "completed", "cancelled", "no_show"):
+    if status in ("pending", "confirmed", "scheduled", "rescheduled", "completed", "cancelled", "no_show"):
         query = query.filter(Appointment.status == status)
     if date_filter:
         query = query.filter(Appointment.appointment_date == date_filter)
@@ -300,6 +301,26 @@ def book():
         db.session.add(appt)
         try:
             db.session.flush()
+            create_notification(
+                patient.user_id,
+                f"Appointment Booked ({appt.appointment_code})",
+                f"Confirmed with {doctor.display_name} on {appt_date.strftime('%d %b %Y')} at {appt.slot_label}.",
+                category="appointment",
+                link_url=f"/appointments/{appt.id}",
+            )
+            create_notification(
+                doctor.user_id,
+                f"New Appointment ({appt.appointment_code})",
+                f"{patient.user.full_name} booked {appt_date.strftime('%d %b %Y')} at {appt.slot_label}.",
+                category="appointment",
+                link_url=f"/appointments/{appt.id}",
+            )
+            notify_admins(
+                f"New Booking: {appt.appointment_code}",
+                f"{patient.user.full_name} with {doctor.display_name} on {appt_date.strftime('%d %b %Y')}.",
+                category="appointment",
+                link_url=f"/appointments/{appt.id}",
+            )
             log_audit(
                 "APPOINTMENT_BOOKED",
                 "Appointment",
@@ -356,6 +377,20 @@ def cancel(appointment_id: int):
     appt.cancelled_by_id = current_user.id
     appt.cancelled_at = utc_now()
     appt.sync_slot_keys()  # Releases UNIQUE slot keys so the slot can be re-booked!
+    create_notification(
+        appt.patient.user_id,
+        f"Appointment Cancelled ({appt.appointment_code})",
+        f"Visit with {appt.doctor.display_name} on {appt.appointment_date.strftime('%d %b %Y')} was cancelled.",
+        category="appointment",
+        link_url=f"/appointments/{appt.id}",
+    )
+    create_notification(
+        appt.doctor.user_id,
+        f"Appointment Cancelled ({appt.appointment_code})",
+        f"Slot {appt.appointment_date.strftime('%d %b %Y')} {appt.slot_label} is now open.",
+        category="appointment",
+        link_url=f"/appointments/{appt.id}",
+    )
     log_audit("APPOINTMENT_CANCELLED", "Appointment", appt.id, f"{appt.appointment_code}: {reason}")
     db.session.commit()
     flash(
@@ -363,6 +398,103 @@ def cancel(appointment_id: int):
         "info",
     )
     return redirect(url_for("appointments.detail", appointment_id=appt.id))
+
+
+@appointments_bp.route("/<int:appointment_id>/reschedule", methods=["GET", "POST"])
+@login_required
+def reschedule(appointment_id: int):
+    appt = db.get_or_404(Appointment, appointment_id)
+    if not _can_view_appointment(appt):
+        abort(403)
+    if not appt.can_reschedule:
+        flash("Only active appointments can be rescheduled.", "warning")
+        return redirect(url_for("appointments.detail", appointment_id=appt.id))
+
+    form = AppointmentRescheduleForm()
+    if request.method == "GET":
+        form.appointment_date.data = appt.appointment_date
+
+    doctor = appt.doctor
+    if request.method == "POST":
+        form.time_slot.choices = [
+            (t.strftime("%H:%M"), t.strftime("%I:%M %p").lstrip("0"))
+            for t in doctor.generate_time_slots()
+        ]
+    elif form.appointment_date.data:
+        slot_data = _available_slots_for_doctor(doctor, form.appointment_date.data)
+        form.time_slot.choices = [
+            (s["value"], s["label"]) for s in slot_data["slots"] if s["selectable"]
+        ]
+
+    if form.validate_on_submit():
+        new_date = form.appointment_date.data
+        if not doctor.is_available_on_date(new_date):
+            flash(
+                f"{doctor.display_name} does not consult on {new_date.strftime('%A')}s. "
+                f"Available: {', '.join(doctor.available_day_list)}.",
+                "warning",
+            )
+            return render_template("appointments/reschedule.html", appt=appt, form=form)
+
+        try:
+            new_slot = datetime.strptime(form.time_slot.data, "%H:%M").time()
+        except ValueError:
+            flash("Select a valid time slot.", "danger")
+            return render_template("appointments/reschedule.html", appt=appt, form=form)
+
+        if new_date == date.today() and new_slot <= datetime.now().time():
+            flash("Cannot reschedule to a past time slot.", "warning")
+            return render_template("appointments/reschedule.html", appt=appt, form=form)
+
+        doc_key = Appointment.build_doctor_slot_key(doctor.id, new_date, new_slot)
+        conflict = Appointment.query.filter(
+            Appointment.active_slot_key == doc_key, Appointment.id != appt.id
+        ).first()
+        if conflict:
+            flash("That slot is already booked. Please choose another available time.", "danger")
+            return render_template("appointments/reschedule.html", appt=appt, form=form), 409
+
+        old_label = f"{appt.appointment_date.strftime('%d %b %Y')} {appt.slot_label}"
+        appt.rescheduled_from = old_label
+        appt.appointment_date = new_date
+        appt.time_slot = new_slot
+        appt.status = "rescheduled"
+        appt.sync_slot_keys()
+        try:
+            db.session.flush()
+            create_notification(
+                appt.patient.user_id,
+                f"Appointment Rescheduled ({appt.appointment_code})",
+                f"Moved from {old_label} to {new_date.strftime('%d %b %Y')} {appt.slot_label}.",
+                category="appointment",
+                link_url=f"/appointments/{appt.id}",
+            )
+            create_notification(
+                appt.doctor.user_id,
+                f"Appointment Rescheduled ({appt.appointment_code})",
+                f"{appt.patient.user.full_name} moved to {new_date.strftime('%d %b %Y')} {appt.slot_label}.",
+                category="appointment",
+                link_url=f"/appointments/{appt.id}",
+            )
+            log_audit(
+                "APPOINTMENT_RESCHEDULED",
+                "Appointment",
+                appt.id,
+                f"{appt.appointment_code}: {old_label} -> {new_date.isoformat()} {new_slot.strftime('%H:%M')}",
+            )
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash("That slot was just taken. Please pick another time.", "danger")
+            return render_template("appointments/reschedule.html", appt=appt, form=form), 409
+
+        flash(
+            f"Appointment rescheduled to {new_date.strftime('%d %b %Y')} at {appt.slot_label}.",
+            "success",
+        )
+        return redirect(url_for("appointments.detail", appointment_id=appt.id))
+
+    return render_template("appointments/reschedule.html", appt=appt, form=form)
 
 
 @appointments_bp.route("/<int:appointment_id>/status", methods=["POST"])
@@ -373,16 +505,24 @@ def update_status(appointment_id: int):
         abort(403)
 
     new_status = (request.form.get("status") or "").strip().lower()
-    if new_status not in ("completed", "no_show", "scheduled"):
+    if new_status not in ("pending", "confirmed", "completed", "no_show", "scheduled"):
         flash("Invalid status value.", "danger")
         return redirect(url_for("appointments.detail", appointment_id=appt.id))
 
-    if appt.status == "cancelled" and new_status == "scheduled":
+    if appt.status == "cancelled" and new_status in ("scheduled", "confirmed", "pending"):
         flash("Cancelled appointments cannot be reopened. Please book a new slot instead.", "warning")
         return redirect(url_for("appointments.detail", appointment_id=appt.id))
 
     appt.status = new_status
     appt.sync_slot_keys()
+    if new_status == "confirmed":
+        create_notification(
+            appt.patient.user_id,
+            f"Appointment Confirmed ({appt.appointment_code})",
+            f"{appt.doctor.display_name} confirmed your visit on {appt.appointment_date.strftime('%d %b %Y')} at {appt.slot_label}.",
+            category="appointment",
+            link_url=f"/appointments/{appt.id}",
+        )
     log_audit(
         "APPOINTMENT_STATUS",
         "Appointment",

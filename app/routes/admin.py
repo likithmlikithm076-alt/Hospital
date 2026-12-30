@@ -7,14 +7,18 @@ from sqlalchemy import func
 from app.extensions import db
 from app.forms import DepartmentForm, DoctorForm, PatientForm, validate_strong_password
 from app.models import (
+    Admission,
     Appointment,
     AuditLog,
+    Bed,
     Department,
     Doctor,
     Invoice,
+    Medicine,
     Patient,
     Payment,
     Prescription,
+    Room,
     User,
 )
 from app.security import log_audit, roles_required
@@ -33,15 +37,28 @@ def dashboard():
     total_doctors = Doctor.query.count()
     active_doctors = Doctor.query.join(User).filter(User.is_active.is_(True)).count()
     total_departments = Department.query.filter_by(is_active=True).count()
+    total_appointments = Appointment.query.count()
     todays_appointments = Appointment.query.filter(
         Appointment.appointment_date == today,
         Appointment.status != "cancelled",
     ).count()
+    pending_appointments = Appointment.query.filter(
+        Appointment.status.in_(["pending", "scheduled", "rescheduled"])
+    ).count()
+    completed_appointments = Appointment.query.filter_by(status="completed").count()
     scheduled_upcoming = Appointment.query.filter(
         Appointment.appointment_date >= today,
-        Appointment.status == "scheduled",
+        Appointment.status.in_(["pending", "confirmed", "scheduled", "rescheduled"]),
     ).count()
     total_prescriptions = Prescription.query.count()
+
+    available_beds = Bed.query.filter_by(status="available").count()
+    occupied_beds = Bed.query.filter_by(status="occupied").count()
+    total_beds = Bed.query.count()
+    emergency_admissions = Admission.query.filter_by(
+        status="admitted", admission_type="emergency"
+    ).count()
+    low_stock_medicines = Medicine.query.filter(Medicine.quantity <= Medicine.reorder_level).count()
 
     total_revenue = (
         db.session.query(func.coalesce(func.sum(Payment.amount), 0)).scalar() or Decimal("0.00")
@@ -68,6 +85,36 @@ def dashboard():
         ).count()
         trend_values.append(cnt)
 
+    # Monthly registrations & revenue (last 6 months)
+    month_labels = []
+    month_patients = []
+    month_revenue_series = []
+    for m_off in range(5, -1, -1):
+        ref_y = today.year
+        ref_m = today.month - m_off
+        while ref_m <= 0:
+            ref_m += 12
+            ref_y -= 1
+        m_start = date(ref_y, ref_m, 1)
+        if ref_m == 12:
+            m_end = date(ref_y + 1, 1, 1)
+        else:
+            m_end = date(ref_y, ref_m + 1, 1)
+        month_labels.append(m_start.strftime("%b %Y"))
+        p_cnt = (
+            Patient.query.join(User)
+            .filter(User.created_at >= m_start, User.created_at < m_end)
+            .count()
+        )
+        r_sum = (
+            db.session.query(func.coalesce(func.sum(Payment.amount), 0))
+            .filter(Payment.paid_at >= m_start, Payment.paid_at < m_end)
+            .scalar()
+            or 0
+        )
+        month_patients.append(p_cnt)
+        month_revenue_series.append(float(r_sum))
+
     # Status distribution for doughnut chart
     status_counts_raw = (
         db.session.query(Appointment.status, func.count(Appointment.id))
@@ -90,6 +137,12 @@ def dashboard():
         .limit(8)
         .all()
     )
+    recent_patients = (
+        Patient.query.join(User).order_by(User.created_at.desc()).limit(6).all()
+    )
+    recent_payments = (
+        Payment.query.order_by(Payment.paid_at.desc()).limit(6).all()
+    )
     recent_logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(6).all()
 
     return render_template(
@@ -99,9 +152,17 @@ def dashboard():
             "total_doctors": total_doctors,
             "active_doctors": active_doctors,
             "total_departments": total_departments,
+            "total_appointments": total_appointments,
             "todays_appointments": todays_appointments,
+            "pending_appointments": pending_appointments,
+            "completed_appointments": completed_appointments,
             "scheduled_upcoming": scheduled_upcoming,
             "total_prescriptions": total_prescriptions,
+            "available_beds": available_beds,
+            "occupied_beds": occupied_beds,
+            "total_beds": total_beds,
+            "emergency_admissions": emergency_admissions,
+            "low_stock_medicines": low_stock_medicines,
             "total_revenue": total_revenue,
             "monthly_revenue": monthly_revenue,
             "pending_bills_count": pending_bills_count,
@@ -109,10 +170,15 @@ def dashboard():
         },
         trend_labels=trend_labels,
         trend_values=trend_values,
+        month_labels=month_labels,
+        month_patients=month_patients,
+        month_revenue_series=month_revenue_series,
         status_counts=status_counts,
         dept_labels=[d[0] for d in dept_stats],
         dept_values=[d[1] for d in dept_stats],
         recent_appointments=recent_appointments,
+        recent_patients=recent_patients,
+        recent_payments=recent_payments,
         recent_logs=recent_logs,
     )
 

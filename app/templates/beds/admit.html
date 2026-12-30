@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Admit Patient — {{ hospital_name }}{% endblock %}
+{% block page_title %}Admit Patient{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="cp-card p-4">
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          <div class="col-md-6">
+            {{ form.patient_id.label(class="form-label") }}
+            {{ form.patient_id(class="form-select") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.doctor_id.label(class="form-label") }}
+            {{ form.doctor_id(class="form-select") }}
+          </div>
+          <div class="col-md-7">
+            {{ form.bed_id.label(class="form-label") }}
+            {{ form.bed_id(class="form-select") }}
+          </div>
+          <div class="col-md-5">
+            {{ form.admission_type.label(class="form-label") }}
+            {{ form.admission_type(class="form-select") }}
+          </div>
+          <div class="col-12">
+            {{ form.reason.label(class="form-label") }}
+            {{ form.reason(class="form-control", placeholder="Reason for inpatient admission") }}
+          </div>
+          <div class="col-12">
+            {{ form.diagnosis.label(class="form-label") }}
+            {{ form.diagnosis(class="form-control", rows="3") }}
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Admit Patient</button>
+          <a href="{{ url_for('beds.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

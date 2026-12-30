@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Pharmacy Inventory — {{ hospital_name }}{% endblock %}
+{% block page_title %}Pharmacy &amp; Medicine Inventory{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="cp-kpi-card"><div class="cp-kpi-label">Total Medicines</div><div class="cp-kpi-value tabular-nums">{{ stats.total_items }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="cp-kpi-card"><div class="cp-kpi-label text-warning">Low Stock</div><div class="cp-kpi-value tabular-nums text-warning">{{ stats.low_stock }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="cp-kpi-card"><div class="cp-kpi-label text-info">Expiring (30d)</div><div class="cp-kpi-value tabular-nums text-info">{{ stats.expiring_soon }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="cp-kpi-card"><div class="cp-kpi-label text-danger">Expired</div><div class="cp-kpi-value tabular-nums text-danger">{{ stats.expired }}</div></div></div>
+</div>
+
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5"><input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search medicine name, code, batch, manufacturer..."></div>
+    <div class="col-md-3">
+      <select name="filter" class="form-select">
+        <option value="">All Stock</option>
+        <option value="low_stock" {% if selected_filter == 'low_stock' %}selected{% endif %}>Low Stock</option>
+        <option value="expiring" {% if selected_filter == 'expiring' %}selected{% endif %}>Expiring Soon</option>
+        <option value="expired" {% if selected_filter == 'expired' %}selected{% endif %}>Expired</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filter</button></div>
+    <div class="col-md-2 d-grid"><a href="{{ url_for('pharmacy.create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Add Medicine</a></div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden mb-4">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead><tr><th>Medicine</th><th>Batch / Mfg</th><th>Qty</th><th>Unit Price</th><th>Expiry</th><th>Status</th><th class="text-end">Stock Action</th></tr></thead>
+      <tbody>
+        {% for med in medicines %}
+          <tr>
+            <td><div class="fw-semibold">{{ med.name }}</div><div class="small text-muted">{{ med.medicine_code }} &middot; {{ med.category }}</div></td>
+            <td class="small">{{ med.batch_number }}<div class="text-muted">{{ med.manufacturer }}</div></td>
+            <td class="fw-bold tabular-nums">{{ med.quantity }} <span class="small text-muted fw-normal">(min {{ med.reorder_level }})</span></td>
+            <td class="tabular-nums">{{ med.unit_price|currency }}</td>
+            <td class="small">{{ med.expiry_date.strftime('%d %b %Y') }}</td>
+            <td><span class="cp-badge {{ med.stock_status|status_badge }}">{{ med.stock_status.replace('_', ' ') }}</span></td>
+            <td class="text-end text-nowrap">
+              <form method="post" action="{{ url_for('pharmacy.update_stock', medicine_id=med.id) }}" class="d-inline-flex gap-1 align-items-center">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="transaction_type" class="form-select form-select-sm" style="width:72px;">
+                  <option value="in">+ In</option>
+                  <option value="out">- Out</option>
+                </select>
+                <input type="number" name="quantity" min="1" value="10" class="form-control form-control-sm" style="width:66px;">
+                <input type="hidden" name="reason" value="Manual pharmacy stock update">
+                <button type="submit" class="btn btn-sm btn-outline-success">Apply</button>
+              </form>
+              <a href="{{ url_for('pharmacy.edit', medicine_id=med.id) }}" class="btn btn-sm btn-outline-primary ms-1"><i class="bi bi-pencil"></i></a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No medicines found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if recent_txns %}
+  <div class="cp-card overflow-hidden">
+    <div class="cp-card-header"><h2 class="h6 fw-bold mb-0">Recent Stock Transactions</h2></div>
+    <div class="table-responsive">
+      <table class="table cp-table mb-0 small">
+        <thead><tr><th>Medicine</th><th>Type</th><th>Qty</th><th>Reason</th><th>Date</th></tr></thead>
+        <tbody>
+          {% for txn in recent_txns %}
+            <tr>
+              <td class="fw-semibold">{{ txn.medicine.name }}</td>
+              <td><span class="cp-badge {% if txn.transaction_type == 'in' %}badge-soft-success{% elif txn.transaction_type == 'out' %}badge-soft-warning{% else %}badge-soft-info{% endif %}">{{ txn.transaction_type }}</span></td>
+              <td class="tabular-nums">{{ txn.quantity }}</td>
+              <td>{{ txn.reason or '—' }}</td>
+              <td class="text-muted">{{ txn.created_at.strftime('%d %b %Y %H:%M') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

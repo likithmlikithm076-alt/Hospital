@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Add' }} Room — {{ hospital_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Room' if is_edit else 'Add Hospital Room' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="cp-card p-4">
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          <div class="col-md-6">
+            {{ form.room_number.label(class="form-label") }}
+            {{ form.room_number(class="form-control", placeholder="e.g. G-101") }}
+            {% for err in form.room_number.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.category.label(class="form-label") }}
+            {{ form.category(class="form-select") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.floor.label(class="form-label") }}
+            {{ form.floor(class="form-control", placeholder="e.g. 2nd Floor") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.daily_rate.label(class="form-label") }}
+            {{ form.daily_rate(class="form-control", step="0.01") }}
+          </div>
+          {% if not is_edit %}
+            <div class="col-md-4">
+              {{ form.initial_beds.label(class="form-label") }}
+              {{ form.initial_beds(class="form-control") }}
+            </div>
+          {% endif %}
+          <div class="col-12">
+            {{ form.description.label(class="form-label") }}
+            {{ form.description(class="form-control") }}
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              {{ form.is_active(class="form-check-input") }}
+              {{ form.is_active.label(class="form-check-label") }}
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary">{{ form.submit.label.text }}</button>
+          <a href="{{ url_for('beds.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

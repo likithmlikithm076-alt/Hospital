@@ -1,12 +1,25 @@
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, Response, abort, current_app, render_template, request
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Appointment, Department, Doctor, Invoice, Patient, Payment, User
+from app.models import (
+    Admission,
+    Appointment,
+    Bed,
+    Department,
+    Doctor,
+    Invoice,
+    Medicine,
+    Patient,
+    Payment,
+    Room,
+    User,
+)
 from app.security import roles_required
+from app.services.pdf import build_report_pdf
 from app.utils import build_csv_response, parse_iso_date
 
 reports_bp = Blueprint("reports", __name__, url_prefix="/reports")
@@ -119,102 +132,199 @@ def index():
     )
 
 
-@reports_bp.route("/export/<string:report_type>")
-@roles_required("admin")
-def export_csv(report_type: str):
-    today = date.today()
-    stamp = today.strftime("%Y%m%d")
-
+def _build_report_dataset(report_type: str):
     if report_type == "appointments":
         appts = Appointment.query.order_by(
             Appointment.appointment_date.desc(), Appointment.time_slot.desc()
         ).all()
-        rows = [
-            [
-                a.appointment_code,
-                a.appointment_date.isoformat(),
-                a.slot_label,
-                a.patient.user.full_name,
-                a.patient.patient_code,
-                a.doctor.display_name,
-                a.department.name,
-                a.status,
-                a.reason,
-            ]
-            for a in appts
-        ]
-        return build_csv_response(
-            f"appointments_{stamp}.csv",
+        return (
+            "Appointments Report",
             ["Code", "Date", "Slot", "Patient", "Patient ID", "Doctor", "Department", "Status", "Reason"],
-            rows,
+            [
+                [
+                    a.appointment_code,
+                    a.appointment_date.isoformat(),
+                    a.slot_label,
+                    a.patient.user.full_name,
+                    a.patient.patient_code,
+                    a.doctor.display_name,
+                    a.department.name,
+                    a.status,
+                    a.reason,
+                ]
+                for a in appts
+            ],
         )
 
     if report_type == "revenue":
         invoices = Invoice.query.order_by(Invoice.issue_date.desc()).all()
-        rows = [
-            [
-                inv.invoice_number,
-                inv.issue_date.isoformat(),
-                inv.patient.user.full_name,
-                inv.patient.patient_code,
-                f"{inv.subtotal:.2f}",
-                f"{inv.discount:.2f}",
-                f"{inv.tax_amount:.2f}",
-                f"{inv.total_amount:.2f}",
-                f"{inv.amount_paid:.2f}",
-                f"{inv.balance_due:.2f}",
-                inv.status,
-            ]
-            for inv in invoices
-        ]
-        return build_csv_response(
-            f"revenue_{stamp}.csv",
+        return (
+            "Revenue & Billing Report",
             ["Invoice #", "Issue Date", "Patient", "Patient ID", "Subtotal", "Discount", "Tax", "Total", "Paid", "Balance", "Status"],
-            rows,
+            [
+                [
+                    inv.invoice_number,
+                    inv.issue_date.isoformat(),
+                    inv.patient.user.full_name,
+                    inv.patient.patient_code,
+                    f"{inv.subtotal:.2f}",
+                    f"{inv.discount:.2f}",
+                    f"{inv.tax_amount:.2f}",
+                    f"{inv.total_amount:.2f}",
+                    f"{inv.amount_paid:.2f}",
+                    f"{inv.balance_due:.2f}",
+                    inv.status,
+                ]
+                for inv in invoices
+            ],
+        )
+
+    if report_type == "pending_payments":
+        invoices = Invoice.query.filter(Invoice.status.in_(["unpaid", "partial"])).order_by(Invoice.issue_date.desc()).all()
+        return (
+            "Pending Payments Report",
+            ["Invoice #", "Issue Date", "Patient", "Total", "Paid", "Balance Due", "Status"],
+            [
+                [
+                    inv.invoice_number,
+                    inv.issue_date.isoformat(),
+                    inv.patient.user.full_name,
+                    f"{inv.total_amount:.2f}",
+                    f"{inv.amount_paid:.2f}",
+                    f"{inv.balance_due:.2f}",
+                    inv.status,
+                ]
+                for inv in invoices
+            ],
         )
 
     if report_type == "patients":
         patients = Patient.query.join(User).order_by(Patient.patient_code.asc()).all()
-        rows = [
-            [
-                p.patient_code,
-                p.user.full_name,
-                p.user.email,
-                p.user.phone or "",
-                p.gender or "",
-                p.blood_group or "",
-                p.date_of_birth.isoformat() if p.date_of_birth else "",
-                p.allergies or "",
-            ]
-            for p in patients
-        ]
-        return build_csv_response(
-            f"patients_{stamp}.csv",
+        return (
+            "Patient Registration Report",
             ["Patient ID", "Full Name", "Email", "Phone", "Gender", "Blood Group", "DOB", "Allergies"],
-            rows,
+            [
+                [
+                    p.patient_code,
+                    p.user.full_name,
+                    p.user.email,
+                    p.user.phone or "",
+                    p.gender or "",
+                    p.blood_group or "",
+                    p.date_of_birth.isoformat() if p.date_of_birth else "",
+                    p.allergies or "",
+                ]
+                for p in patients
+            ],
         )
 
     if report_type == "doctors":
         doctors = Doctor.query.join(User).order_by(Doctor.employee_code.asc()).all()
-        rows = [
-            [
-                d.employee_code,
-                d.display_name,
-                d.department.name,
-                d.specialization,
-                d.qualification,
-                d.experience_years,
-                f"{d.consultation_fee:.2f}",
-                d.room_number or "",
-                d.available_days,
-                "Active" if d.user.is_active else "Inactive",
-            ]
-            for d in doctors
-        ]
-        return build_csv_response(
-            f"doctors_{stamp}.csv",
+        return (
+            "Doctor Performance Directory",
             ["Doctor ID", "Name", "Department", "Specialization", "Qualification", "Exp (Yrs)", "Fee", "Room", "Days", "Status"],
-            rows,
+            [
+                [
+                    d.employee_code,
+                    d.display_name,
+                    d.department.name,
+                    d.specialization,
+                    d.qualification,
+                    d.experience_years,
+                    f"{d.consultation_fee:.2f}",
+                    d.room_number or "",
+                    d.available_days,
+                    "Active" if d.user.is_active else "Inactive",
+                ]
+                for d in doctors
+            ],
         )
 
-    abort(404)
+    if report_type == "beds":
+        beds = Bed.query.join(Room).order_by(Room.room_number.asc(), Bed.bed_number.asc()).all()
+        return (
+            "Bed Occupancy Report",
+            ["Room", "Category", "Floor", "Bed #", "Daily Rate", "Status"],
+            [
+                [
+                    b.room.room_number,
+                    b.room.category,
+                    b.room.floor or "-",
+                    b.bed_number,
+                    f"{b.room.daily_rate:.2f}",
+                    b.status,
+                ]
+                for b in beds
+            ],
+        )
+
+    if report_type == "admissions":
+        adms = Admission.query.order_by(Admission.admitted_at.desc()).all()
+        return (
+            "Admission & Discharge Report",
+            ["Code", "Patient", "Type", "Bed", "Admitted", "Discharged", "Status", "Room Charge"],
+            [
+                [
+                    a.admission_code,
+                    a.patient.user.full_name,
+                    a.admission_type,
+                    a.bed.label,
+                    a.admitted_at.strftime("%Y-%m-%d"),
+                    a.discharged_at.strftime("%Y-%m-%d") if a.discharged_at else "-",
+                    a.status,
+                    f"{a.computed_room_charge:.2f}",
+                ]
+                for a in adms
+            ],
+        )
+
+    if report_type == "medicines":
+        meds = Medicine.query.order_by(Medicine.name.asc()).all()
+        return (
+            "Medicine Stock Inventory Report",
+            ["Code", "Medicine", "Category", "Batch", "Qty", "Reorder", "Price", "Expiry", "Status"],
+            [
+                [
+                    m.medicine_code,
+                    m.name,
+                    m.category,
+                    m.batch_number,
+                    m.quantity,
+                    m.reorder_level,
+                    f"{m.unit_price:.2f}",
+                    m.expiry_date.isoformat(),
+                    m.stock_status,
+                ]
+                for m in meds
+            ],
+        )
+
+    return None
+
+
+@reports_bp.route("/export/<string:report_type>")
+@roles_required("admin")
+def export_csv(report_type: str):
+    dataset = _build_report_dataset(report_type)
+    if not dataset:
+        abort(404)
+    _, headers, rows = dataset
+    stamp = date.today().strftime("%Y%m%d")
+    return build_csv_response(f"{report_type}_{stamp}.csv", headers, rows)
+
+
+@reports_bp.route("/export-pdf/<string:report_type>")
+@roles_required("admin")
+def export_pdf(report_type: str):
+    dataset = _build_report_dataset(report_type)
+    if not dataset:
+        abort(404)
+    title, headers, rows = dataset
+    stamp = date.today().strftime("%Y%m%d")
+    subtitle = f"Generated on {date.today().strftime('%d %b %Y')} — Total records: {len(rows)}"
+    pdf_bytes = build_report_pdf(title, subtitle, headers, rows, current_app.config)
+    return Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{report_type}_{stamp}.pdf"'},
+    )

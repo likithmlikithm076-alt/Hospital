@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Staff Management — {{ hospital_name }}{% endblock %}
+{% block page_title %}Staff Management{% endblock %}
+
+{% block content %}
+<div class="cp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-4">
+      <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search name, code, email, or role...">
+    </div>
+    <div class="col-md-2">
+      <select name="role" class="form-select">
+        <option value="">All Roles</option>
+        {% for r in roles %}
+          <option value="{{ r }}" {% if selected_role == r %}selected{% endif %}>{{ r }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="department" class="form-select">
+        <option value="">All Departments</option>
+        {% for d in departments %}
+          <option value="{{ d.id }}" {% if selected_department == d.id %}selected{% endif %}>{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+    </div>
+    <div class="col-md-2 d-grid">
+      <a href="{{ url_for('staff.create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Add Staff</a>
+    </div>
+  </form>
+</div>
+
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr><th>Staff Member</th><th>Role</th><th>Department</th><th>Contact</th><th>Shift</th><th>Status</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ m.full_name }}</div>
+              <div class="small text-muted">{{ m.staff_code }} &middot; Joined {{ m.join_date.strftime('%d %b %Y') }}</div>
+            </td>
+            <td><span class="cp-badge badge-soft-info">{{ m.role_title }}</span></td>
+            <td class="small">{{ m.department.name if m.department else 'General Admin' }}</td>
+            <td class="small">{{ m.email }}<div class="text-muted">{{ m.phone or '—' }}</div></td>
+            <td class="small">{{ m.shift }}</td>
+            <td>
+              {% if m.is_active %}<span class="cp-badge badge-soft-success">Active</span>{% else %}<span class="cp-badge badge-soft-danger">Inactive</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('staff.edit', staff_id=m.id) }}" class="btn btn-sm btn-outline-primary me-1"><i class="bi bi-pencil"></i></a>
+              <form method="post" action="{{ url_for('staff.toggle_status', staff_id=m.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle Active Status"><i class="bi bi-power"></i></button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No staff members found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Admission History — {{ hospital_name }}{% endblock %}
+{% block page_title %}Admission &amp; Discharge History{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <form method="get" class="d-flex gap-2">
+    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      <option value="admitted" {% if selected_status == 'admitted' %}selected{% endif %}>Admitted</option>
+      <option value="discharged" {% if selected_status == 'discharged' %}selected{% endif %}>Discharged</option>
+    </select>
+  </form>
+  <a href="{{ url_for('beds.index') }}" class="btn btn-sm btn-outline-secondary">Back to Bed Board</a>
+</div>
+<div class="cp-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cp-table mb-0">
+      <thead>
+        <tr><th>Code</th><th>Patient</th><th>Bed</th><th>Type</th><th>Admitted</th><th>Discharged</th><th>Room Charge</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for adm in admissions %}
+          <tr>
+            <td class="small fw-semibold">{{ adm.admission_code }}</td>
+            <td>{{ adm.patient.user.full_name }}</td>
+            <td class="small">{{ adm.bed.label }} ({{ adm.bed.room.category }})</td>
+            <td><span class="cp-badge {{ adm.admission_type|status_badge }}">{{ adm.admission_type }}</span></td>
+            <td class="small">{{ adm.admitted_at.strftime('%d %b %Y') }}</td>
+            <td class="small">{{ adm.discharged_at.strftime('%d %b %Y') if adm.discharged_at else '—' }}</td>
+            <td class="tabular-nums">{{ adm.computed_room_charge|currency }}</td>
+            <td><span class="cp-badge {{ adm.status|status_badge }}">{{ adm.status }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-4">No admission records yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

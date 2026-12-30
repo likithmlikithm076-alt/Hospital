@@ -103,7 +103,21 @@
           </a>
         {% endif %}
 
-        {% if (current_user.is_doctor or current_user.is_admin) and appt.status == 'scheduled' %}
+        {% if appt.can_reschedule %}
+          <a href="{{ url_for('appointments.reschedule', appointment_id=appt.id) }}" class="btn btn-outline-primary">
+            <i class="bi bi-calendar2-range me-1"></i> Reschedule Visit
+          </a>
+        {% endif %}
+
+        {% if (current_user.is_doctor or current_user.is_admin) and appt.status in ('scheduled', 'pending', 'rescheduled') %}
+          <form method="post" action="{{ url_for('appointments.update_status', appointment_id=appt.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="confirmed">
+            <button type="submit" class="btn btn-outline-info w-100"><i class="bi bi-patch-check me-1"></i> Confirm Appointment</button>
+          </form>
+        {% endif %}
+
+        {% if (current_user.is_doctor or current_user.is_admin) and appt.status in ('scheduled', 'pending', 'confirmed', 'rescheduled') %}
           <form method="post" action="{{ url_for('appointments.update_status', appointment_id=appt.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="status" value="completed">
