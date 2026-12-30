@@ -34,19 +34,57 @@ def create_app(config_name: str | None = None) -> Flask:
         from app import models  # noqa: F401
 
         # Optional safe auto-bootstrap for fresh cloud deployments (e.g., Render Free Tier)
-        # Set AUTO_INIT_DB=true in environment variables to create missing tables & seed demo users.
+        # Set AUTO_INIT_DB=true in environment variables to migrate, create tables & seed demo users.
         if (
             not app.config.get("TESTING")
             and os.environ.get("AUTO_INIT_DB", "false").lower() == "true"
         ):
             try:
+                # 1. Apply any pending Alembic migrations (adds new columns to existing tables)
+                try:
+                    from flask_migrate import upgrade as db_upgrade
+
+                    db_upgrade()
+                except Exception as mig_exc:
+                    db.session.rollback()
+                    app.logger.warning("AUTO_INIT_DB migration step skipped/failed: %s", mig_exc)
+
+                # 2. Ensure all tables exist
                 db.create_all()
+
+                # 3. Ensure admin account exists and seed demo data safely
                 from app.models import User
+
+                admin_email = os.environ.get("ADMIN_EMAIL", "admin@carepulse.example.com").strip().lower()
+                admin_password = os.environ.get("ADMIN_PASSWORD", "Admin@12345")
+                admin_user = User.query.filter_by(email=admin_email).first()
+                if not admin_user:
+                    admin_user = User(
+                        full_name="Arjun Deshmukh",
+                        email=admin_email,
+                        role="admin",
+                        phone="+91 80 4100 1001",
+                        is_active=True,
+                    )
+                    admin_user.set_password(admin_password)
+                    db.session.add(admin_user)
+                    db.session.commit()
+                    app.logger.info("AUTO_INIT_DB created admin account: %s", admin_email)
+                elif os.environ.get("RESET_ADMIN_PASSWORD", "false").lower() == "true":
+                    admin_user.set_password(admin_password)
+                    admin_user.is_active = True
+                    db.session.commit()
+                    app.logger.info("AUTO_INIT_DB reset admin password for: %s", admin_email)
+
                 from app.seed import seed_demo_data
 
-                if not User.query.filter_by(email="admin@carepulse.example.com").first():
+                try:
                     seed_demo_data()
+                except Exception as seed_exc:
+                    db.session.rollback()
+                    app.logger.warning("AUTO_INIT_DB demo seed skipped/failed: %s", seed_exc)
             except Exception as exc:
+                db.session.rollback()
                 app.logger.error("AUTO_INIT_DB failed: %s", exc)
 
     # Register Jinja globals & filters
