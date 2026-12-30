@@ -10,8 +10,13 @@ load_dotenv(os.path.join(basedir, ".env"), override=False)
 
 
 def _build_mysql_uri() -> str:
-    explicit_url = os.environ.get("DATABASE_URL")
+    explicit_url = (os.environ.get("DATABASE_URL") or "").strip()
     if explicit_url:
+        # Render / Heroku may supply postgres:// or mysql:// which SQLAlchemy 2.x needs normalized.
+        if explicit_url.startswith("postgres://"):
+            return explicit_url.replace("postgres://", "postgresql://", 1)
+        if explicit_url.startswith("mysql://"):
+            return explicit_url.replace("mysql://", "mysql+pymysql://", 1)
         return explicit_url
 
     user = os.environ.get("MYSQL_USER", "root")
@@ -45,6 +50,7 @@ class Config:
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
 
     # Pagination
